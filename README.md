@@ -39,12 +39,7 @@ installer/          Inno Setup skripti
 
 ## Yangi versiya chiqarish
 
-```bash
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-GitHub Actions installerni yig'adi va **Releases** bo'limiga `SqlKurs-Setup-1.0.1.exe` faylini joylaydi. Oddiy push qilinganda ham installer yig'iladi va Actions → Artifacts bo'limida paydo bo'ladi.
+`version.txt` faylidagi versiyani o'zgartiring (masalan `1.0.1`) va push qiling. GitHub Actions installerni yig'adi va **Releases** bo'limiga `SqlKurs-Setup-1.0.1.exe` faylini joylaydi. Versiyada `-` bo'lsa (`1.1.0-beta.1`), u pre-release sifatida chiqadi. Oddiy push qilinganda ham installer yig'iladi va Actions → Artifacts bo'limida paydo bo'ladi.
 
 ## Lokal ishlab chiqish
 
