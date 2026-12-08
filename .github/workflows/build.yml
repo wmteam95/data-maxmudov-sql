@@ -73,6 +73,7 @@ jobs:
         with:
           files: out/*.exe
           name: SQL kursi ${{ steps.ver.outputs.version }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           body: |
             **SQL kursi (uMaxmudov.uz)** — Windows uchun o'rnatuvchi.
 
