@@ -6,9 +6,9 @@
         Icon="app.ico"
         Width="1440" Height="900" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        Background="#F4F3EF">
+        Background="#F5F6F8">
     <Grid>
-        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#F4F3EF" />
+        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#F5F6F8" />
         <TextBlock x:Name="LoadingText" Text="Yuklanmoqda…" FontSize="16" Foreground="#6B6E76"
                    HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>

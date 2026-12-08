@@ -41,7 +41,7 @@ export function call(cmd, args = {}) {
 
 // ---------------- Mock (brauzerda sinash uchun) ----------------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const mockDbs = ['master', 'tempdb', 'dars_2_darsda', 'SalesDB'];
+const mockDbs = ['school_db', 'SalesDB', 'dars_2_darsda', 'master', 'model', 'msdb', 'tempdb'];
 let mockDb = 'master';
 
 async function mock(cmd, args) {
@@ -53,7 +53,7 @@ async function mock(cmd, args) {
     }
     case 'sqlStatus':
     case 'sqlConnect':
-      return { connected: true, server: '(localdb)\\MSSQLLocalDB', version: 'SQL Server 2022 (mock)', instances: ['(localdb)\\MSSQLLocalDB'], localDbInstalled: true };
+      return { connected: true, server: '(localdb)\\MSSQLLocalDB', version: 'SQL Server 2025 · Express Edition', instances: ['(localdb)\\MSSQLLocalDB'], localDbInstalled: true };
     case 'listDatabases':
       return mockDbs;
     case 'listObjects':
@@ -73,13 +73,15 @@ async function mock(cmd, args) {
       const s = args.script.toLowerCase();
       const use = s.match(/use\s+\[?(\w+)\]?/);
       if (use) mockDb = use[1];
+      const rows = [[1, 'Maria', 'Germany', 350], [2, ' John', 'USA', 900], [3, 'Georg', 'UK', 750], [4, 'Martin', 'Germany', 500], [5, 'Peter', 'USA', null]];
       if (s.includes('xato')) {
+        const top = [[' John', 'USA', 900], ['Georg', 'UK', 750]];
         return {
-          database: mockDb, elapsedMs: 12, resultSets: [],
-          messages: [{ kind: 'error', text: "Msg 208, Level 16, State 1, Line 3\nInvalid object name 'xato'.", line: 3 }],
+          database: mockDb, elapsedMs: 12,
+          resultSets: [{ columns: [{ name: 'first_name' }, { name: 'country' }, { name: 'score', numeric: true }], rows: top, rowCount: 2, truncated: false }],
+          messages: [{ kind: 'info', text: '(2 rows affected)' }, { kind: 'error', text: "Msg 208, Level 16, State 1, Line 6\nInvalid object name 'xato_jadval'.", line: 6 }],
         };
       }
-      const rows = [[1, 'Maria', 'Germany', 350], [2, ' John', 'USA', 900], [3, 'Georg', 'UK', 750], [4, 'Martin', 'Germany', 500], [5, 'Peter', 'USA', null]];
       return {
         database: mockDb, elapsedMs: 37,
         resultSets: [{
