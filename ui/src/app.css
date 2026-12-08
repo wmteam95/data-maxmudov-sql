@@ -21,7 +21,7 @@
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, "JetBrains Mono", monospace;
   --sidebar-w: 290px;
-  --lesson-w: 48%;
+  --lesson-w: 44%;
 }
 :root.dark {
   --bg: #15161a;
@@ -261,11 +261,12 @@ body.view-sql .lesson-pane, body.view-sql .gutter { display: none; }
 .empty-note { color: var(--muted); padding: 18px 2px; }
 
 /* ---------- SQL pane ---------- */
-.sql-toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.db-select { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.sql-toolbar { overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.db-select { min-width: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .db-select select {
+  width: 150px; min-width: 90px; flex: 0 1 auto;
   font: inherit; color: var(--text); background: var(--panel-2);
-  border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 8px; min-width: 150px;
+  border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 8px; 
 }
 .editor-tabs { display: flex; align-items: stretch; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); background: var(--panel-2); overflow-x: auto; }
 .etab {
@@ -332,7 +333,9 @@ table.grid tr:hover td:not(.rn) { background: var(--sel); }
 .statusbar {
   display: flex; gap: 16px; align-items: center; height: 26px; flex: none;
   padding: 0 12px; font-size: 12px; color: #fff; background: var(--accent-2);
+  white-space: nowrap; overflow: hidden;
 }
+.statusbar span { overflow: hidden; text-overflow: ellipsis; }
 :root.dark .statusbar { background: #3b2416; color: var(--accent-2); }
 
 /* ---------- Modal / toast ---------- */
@@ -369,3 +372,11 @@ table.grid tr:hover td:not(.rn) { background: var(--sel); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+body.no-sidebar .sidebar { display: none; }
+.menu-btn { margin-right: -4px; }
+@media (max-width: 1440px) {
+  :root { --sidebar-w: 250px; }
+  .brand { min-width: calc(var(--sidebar-w) - 60px); }
+  #objBtn .lbl { display: none; }
+}

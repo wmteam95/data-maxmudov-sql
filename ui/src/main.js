@@ -87,6 +87,12 @@ function setView(v) {
   if (v !== 'lesson') requestAnimationFrame(() => editor && editor.requestMeasure());
 }
 $$('.view-switch button').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+function setSidebar(show) {
+  document.body.classList.toggle('no-sidebar', !show);
+  store.set('sidebar', show);
+  requestAnimationFrame(() => editor && editor.requestMeasure());
+}
+$('#menuBtn').onclick = () => setSidebar(document.body.classList.contains('no-sidebar'));
 
 // Gorizontal bo'luvchi (dars | SQL)
 (function initGutter() {
@@ -799,6 +805,7 @@ on('status', (s) => { if (s && s.text) toast(s.text, s.kind || ''); });
 // ---------------- Ishga tushirish ----------------
 applyTheme(store.get('dark', false));
 setView(store.get('view', 'split'));
+setSidebar(store.get('sidebar', true));
 initEditor();
 if (store.get('objOpen', false)) $('#objects').classList.remove('hidden');
 loadCourse(false);
