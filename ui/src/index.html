@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL kursi — uMaxmudov.uz</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">SQL</span>
+      <div class="brand-text">
+        <strong>SQL kursi</strong>
+        <span>uMaxmudov.uz</span>
+      </div>
+    </div>
+
+    <div class="view-switch" role="tablist" aria-label="Ko'rinish">
+      <button data-view="lesson" title="Faqat dars">Dars</button>
+      <button data-view="split" class="active" title="Dars va SQL yonma-yon">Ikkalasi</button>
+      <button data-view="sql" title="Faqat SQL muharriri">SQL</button>
+    </div>
+
+    <div class="topbar-right">
+      <button id="connPill" class="conn-pill" title="SQL Server ulanishi">
+        <span class="dot"></span><span class="conn-text">Tekshirilmoqda…</span>
+      </button>
+      <button id="themeBtn" class="icon-btn" title="Tun / kun rejimi" aria-label="Mavzu">◐</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="sidebar" id="sidebar">
+      <div class="progress-card">
+        <div class="progress-head">
+          <span>Kurs bo'yicha</span>
+          <strong id="progressText">0 / 0</strong>
+        </div>
+        <div class="progress-bar"><div id="progressFill"></div></div>
+        <div class="course-meta" id="courseMeta"></div>
+      </div>
+      <nav id="lessonNav" class="lesson-nav" aria-label="Darslar"></nav>
+      <div class="sidebar-foot">
+        <button id="refreshCourse" class="link-btn">↻ Kursni yangilash</button>
+      </div>
+    </aside>
+
+    <section class="lesson-pane" id="lessonPane">
+      <div class="lesson-scroll" id="lessonScroll">
+        <div class="lesson-head">
+          <div class="crumb" id="lessonCrumb"></div>
+          <h1 id="lessonTitle">Yuklanmoqda…</h1>
+          <div class="lesson-sub" id="lessonSub"></div>
+        </div>
+        <div class="video-wrap" id="videoWrap"></div>
+        <div class="lesson-actions">
+          <button id="prevBtn" class="btn ghost">← Oldingi</button>
+          <button id="doneBtn" class="btn">✓ Darsni tugatdim</button>
+          <button id="nextBtn" class="btn ghost">Keyingi →</button>
+        </div>
+        <div class="tabs" id="lessonTabs">
+          <button data-tab="content" class="active">Dars matni</button>
+          <button data-tab="files">Fayllar <span class="count" id="filesCount">0</span></button>
+          <button data-tab="links">Havolalar <span class="count" id="linksCount">0</span></button>
+        </div>
+        <article class="tab-body prose" id="tab-content"></article>
+        <div class="tab-body hidden" id="tab-files"></div>
+        <div class="tab-body hidden" id="tab-links"></div>
+      </div>
+    </section>
+
+    <div class="gutter" id="gutter" title="Kenglikni o'zgartirish"></div>
+
+    <section class="sql-pane" id="sqlPane">
+      <div class="sql-toolbar">
+        <button id="runBtn" class="btn run" title="Bajarish (F5 yoki Ctrl+Enter)">▶ Bajarish</button>
+        <button id="stopBtn" class="btn ghost" disabled title="To'xtatish">■</button>
+        <label class="db-select">
+          <span>Baza:</span>
+          <select id="dbSelect"></select>
+        </label>
+        <div class="spacer"></div>
+        <button id="objBtn" class="btn ghost" title="Jadvallar va obyektlar">☰ Obyektlar</button>
+        <button id="fmtHint" class="btn ghost" title="Klaviatura yorliqlari">⌨</button>
+      </div>
+
+      <div class="editor-tabs" id="editorTabs"></div>
+
+      <div class="sql-body">
+        <aside class="objects hidden" id="objects">
+          <div class="objects-head">
+            <strong id="objDbName">Obyektlar</strong>
+            <button id="objRefresh" class="icon-btn small" title="Yangilash">↻</button>
+          </div>
+          <div id="objTree" class="obj-tree"></div>
+        </aside>
+        <div class="editor-and-results">
+          <div class="editor" id="editor"></div>
+          <div class="hgutter" id="hgutter"></div>
+          <div class="results" id="results">
+            <div class="results-tabs">
+              <button data-rtab="grid" class="active">Natijalar</button>
+              <button data-rtab="msg">Xabarlar <span class="count" id="msgCount">0</span></button>
+              <div class="spacer"></div>
+              <span class="exec-info" id="execInfo"></span>
+            </div>
+            <div class="results-body" id="rgrid">
+              <div class="empty">So'rov yozing va <kbd>F5</kbd> bosing.</div>
+            </div>
+            <div class="results-body hidden" id="rmsg"></div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="statusbar" id="statusbar">
+        <span id="sbServer">—</span>
+        <span id="sbDb">—</span>
+        <span class="spacer"></span>
+        <span id="sbRows"></span>
+      </footer>
+    </section>
+  </div>
+</div>
+
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="icon-btn" id="modalClose" aria-label="Yopish">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

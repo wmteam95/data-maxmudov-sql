@@ -1,0 +1,806 @@
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, placeholder } from '@codemirror/view';
+import { EditorState, Compartment, Prec } from '@codemirror/state';
+import { defaultKeymap, history, historyKeymap, indentWithTab, toggleComment } from '@codemirror/commands';
+import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
+import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
+import { sql, MSSQL } from '@codemirror/lang-sql';
+import { oneDark } from '@codemirror/theme-one-dark';
+import DOMPurify from 'dompurify';
+import { call, on, isHost } from './bridge.js';
+
+// ---------------- Yordamchilar ----------------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('sqlkurs.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('sqlkurs.' + k, JSON.stringify(v)); } catch { /* */ } },
+};
+function toast(text, kind = '') {
+  const t = h('div', { class: 'toast ' + kind }, text);
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3500);
+}
+function modal(title, body) {
+  $('#modalTitle').textContent = title;
+  const b = $('#modalBody');
+  b.innerHTML = '';
+  b.append(body);
+  $('#modal').classList.remove('hidden');
+}
+function closeModal() { $('#modal').classList.add('hidden'); }
+$('#modalClose').onclick = closeModal;
+$('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+function ytId(url) {
+  if (!url) return null;
+  const m = url.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
+  return m ? m[1] : null;
+}
+const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} soat ${m % 60} daq` : `${m} daq`);
+
+// ---------------- Holat ----------------
+const state = {
+  course: null,
+  lessons: [],          // tekis ro'yxat
+  current: null,        // joriy dars
+  done: new Set(store.get('done', [])),
+  tabs: store.get('tabs', null),
+  activeTab: store.get('activeTab', null),
+  running: false,
+  conn: null,
+  databases: [],
+};
+
+// ---------------- Mavzu (tun/kun) ----------------
+const themeComp = new Compartment();
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  store.set('dark', dark);
+  if (!editor) return;
+  const eff = themeComp.reconfigure(dark ? oneDark : []);
+  editor.dispatch({ effects: eff });
+  for (const id of tabStates.keys()) {
+    if (id !== state.activeTab) tabStates.set(id, tabStates.get(id).update({ effects: themeComp.reconfigure(dark ? oneDark : []) }).state);
+  }
+}
+$('#themeBtn').onclick = () => applyTheme(!document.documentElement.classList.contains('dark'));
+
+// ---------------- Ko'rinish (dars / ikkalasi / SQL) ----------------
+function setView(v) {
+  document.body.classList.remove('view-lesson', 'view-split', 'view-sql');
+  document.body.classList.add('view-' + v);
+  $$('.view-switch button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  store.set('view', v);
+  if (v !== 'lesson') requestAnimationFrame(() => editor && editor.requestMeasure());
+}
+$$('.view-switch button').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+
+// Gorizontal bo'luvchi (dars | SQL)
+(function initGutter() {
+  const g = $('#gutter');
+  const saved = store.get('lessonW', null);
+  if (saved) document.documentElement.style.setProperty('--lesson-w', saved);
+  g.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    g.classList.add('drag');
+    const main = $('.main').getBoundingClientRect();
+    const sb = $('#sidebar').getBoundingClientRect().width;
+    const move = (ev) => {
+      const w = Math.max(320, Math.min(ev.clientX - main.left - sb, main.width - sb - 360));
+      document.documentElement.style.setProperty('--lesson-w', w + 'px');
+    };
+    const up = () => {
+      g.classList.remove('drag');
+      store.set('lessonW', getComputedStyle(document.documentElement).getPropertyValue('--lesson-w').trim());
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+})();
+// Vertikal bo'luvchi (editor / natijalar)
+(function initHGutter() {
+  const g = $('#hgutter');
+  const ed = $('#editor');
+  const saved = store.get('editorH', null);
+  if (saved) ed.style.flex = `0 0 ${saved}px`;
+  g.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    g.classList.add('drag');
+    const box = $('.editor-and-results').getBoundingClientRect();
+    const move = (ev) => {
+      const hgt = Math.max(80, Math.min(ev.clientY - box.top, box.height - 90));
+      ed.style.flex = `0 0 ${hgt}px`;
+      store.set('editorH', hgt);
+    };
+    const up = () => {
+      g.classList.remove('drag');
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+})();
+
+// ---------------- Kurs va darslar ----------------
+async function loadCourse(refresh = false) {
+  $('#lessonNav').innerHTML = '<div class="empty-note" style="padding:16px">Kurs yuklanmoqda…</div>';
+  try {
+    const { course, source } = await call('getCourse', { refresh });
+    state.course = course;
+    state.lessons = [];
+    course.sections
+      .sort((a, b) => a.order - b.order)
+      .forEach((s, si) => {
+        s.lessons.sort((a, b) => a.order - b.order);
+        s.lessons.forEach((l) => state.lessons.push({ ...l, section: s, sectionIndex: si }));
+      });
+    renderNav();
+    const total = state.lessons.reduce((a, l) => a + (l.duration || 0), 0);
+    $('#courseMeta').textContent = `${state.lessons.length} ta dars · ${fmtMin(total)}` + (source === 'cache' ? ' · oflayn nusxa' : source === 'snapshot' ? ' · ichki nusxa' : '');
+    if (refresh) toast(source === 'network' ? 'Kurs saytdan yangilandi' : 'Internet yo\'q — saqlangan nusxa ko\'rsatildi', source === 'network' ? 'ok' : '');
+    const last = store.get('lastLesson', null);
+    openLesson(state.lessons.find((l) => l.slug === last) || state.lessons[0], false);
+  } catch (e) {
+    $('#lessonNav').innerHTML = '';
+    $('#lessonNav').append(h('div', { class: 'empty-note', style: 'padding:16px' }, 'Kursni yuklab bo\'lmadi: ' + e.message));
+  }
+}
+$('#refreshCourse').onclick = () => loadCourse(true);
+
+function renderNav() {
+  const nav = $('#lessonNav');
+  nav.innerHTML = '';
+  const collapsed = new Set(store.get('collapsed', []));
+  state.course.sections.forEach((s, i) => {
+    const sec = h('div', { class: 'section' + (collapsed.has(s.id) ? ' collapsed' : '') });
+    const head = h('button', { class: 'section-head' }, h('span', { class: 'num' }, String(i + 1)), h('span', {}, s.title), h('span', { class: 'caret' }, '▾'));
+    head.onclick = () => {
+      sec.classList.toggle('collapsed');
+      if (sec.classList.contains('collapsed')) collapsed.add(s.id); else collapsed.delete(s.id);
+      store.set('collapsed', [...collapsed]);
+    };
+    const ul = h('ul', { class: 'lessons' });
+    s.lessons.forEach((l) => {
+      const li = h('li', { class: 'lesson-item', 'data-slug': l.slug, title: l.title },
+        h('span', { class: 'check' }, '✓'),
+        h('span', { class: 't' }, l.title),
+        h('span', { class: 'd' }, (l.duration || 0) + "'"));
+      li.onclick = () => openLesson(state.lessons.find((x) => x.slug === l.slug));
+      ul.append(li);
+    });
+    sec.append(head, ul);
+    nav.append(sec);
+  });
+  updateProgress();
+}
+
+function updateProgress() {
+  const n = state.lessons.filter((l) => state.done.has(l.slug)).length;
+  $('#progressText').textContent = `${n} / ${state.lessons.length}`;
+  $('#progressFill').style.width = state.lessons.length ? (n / state.lessons.length) * 100 + '%' : 0;
+  $$('.lesson-item').forEach((li) => {
+    li.classList.toggle('done', state.done.has(li.dataset.slug));
+    li.classList.toggle('active', state.current && li.dataset.slug === state.current.slug);
+  });
+  if (state.current) {
+    const d = state.done.has(state.current.slug);
+    $('#doneBtn').classList.toggle('is-done', d);
+    $('#doneBtn').textContent = d ? '✓ Tugatilgan' : '✓ Darsni tugatdim';
+  }
+}
+
+function openLesson(l, scroll = true) {
+  if (!l) return;
+  state.current = l;
+  store.set('lastLesson', l.slug);
+  const idx = state.lessons.indexOf(l);
+  $('#lessonCrumb').textContent = `${l.sectionIndex + 1}-bo'lim · ${l.section.title}`;
+  $('#lessonTitle').textContent = `${idx + 1}. ${l.title}`;
+  $('#lessonSub').textContent = `${l.duration || 0} daqiqa · ${(l.files || []).length} ta fayl`;
+  $('#prevBtn').disabled = idx <= 0;
+  $('#nextBtn').disabled = idx >= state.lessons.length - 1;
+
+  // Video
+  const vw = $('#videoWrap');
+  vw.innerHTML = '';
+  const id = ytId(l.youtubeUrl);
+  if (id) {
+    vw.append(h('iframe', {
+      src: `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1`,
+      title: l.title,
+      allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+      referrerpolicy: 'strict-origin-when-cross-origin',
+      allowfullscreen: true,
+    }));
+  } else {
+    vw.append(h('div', { class: 'video-fallback' }, 'Bu dars uchun video yo\'q'));
+  }
+
+  renderContent(l);
+  renderFiles(l);
+  renderLinks(l);
+  setLessonTab(store.get('lessonTab', 'content'));
+  updateProgress();
+  if (scroll) $('#lessonScroll').scrollTop = 0;
+  const li = $(`.lesson-item[data-slug="${CSS.escape(l.slug)}"]`);
+  if (li) {
+    li.closest('.section').classList.remove('collapsed');
+    li.scrollIntoView({ block: 'nearest' });
+  }
+}
+$('#prevBtn').onclick = () => openLesson(state.lessons[state.lessons.indexOf(state.current) - 1]);
+$('#nextBtn').onclick = () => openLesson(state.lessons[state.lessons.indexOf(state.current) + 1]);
+$('#doneBtn').onclick = () => {
+  const s = state.current.slug;
+  if (state.done.has(s)) state.done.delete(s);
+  else {
+    state.done.add(s);
+    if (state.done.size === state.lessons.length) toast('🎉 Tabriklaymiz! Kursni to\'liq tugatdingiz!', 'ok');
+  }
+  store.set('done', [...state.done]);
+  updateProgress();
+};
+
+function setLessonTab(t) {
+  $$('#lessonTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+  ['content', 'files', 'links'].forEach((x) => $('#tab-' + x).classList.toggle('hidden', x !== t));
+  store.set('lessonTab', t);
+}
+$$('#lessonTabs button').forEach((b) => (b.onclick = () => setLessonTab(b.dataset.tab)));
+
+function renderContent(l) {
+  const el = $('#tab-content');
+  const clean = DOMPurify.sanitize(l.content || '<p>Matn yo\'q.</p>', { ADD_ATTR: ['target'] });
+  el.innerHTML = clean;
+  // Kod bloklariga tugmalar
+  $$('pre', el).forEach((pre) => {
+    const wrap = h('div', { class: 'code-block' });
+    pre.replaceWith(wrap);
+    wrap.append(pre);
+    const code = () => pre.innerText.replace(/ /g, ' ').trimEnd();
+    wrap.append(h('div', { class: 'code-actions' },
+      h('button', { onclick: async () => { await navigator.clipboard.writeText(code()); toast('Nusxa olindi'); } }, 'Nusxa'),
+      h('button', { class: 'to-editor', onclick: () => insertIntoEditor(code()) }, '→ Editorga')));
+  });
+  $$('a', el).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); call('openExternal', { url: a.href }); }));
+}
+
+function extOf(name) { return (name.split('.').pop() || '').toLowerCase(); }
+
+function renderFiles(l) {
+  const box = $('#tab-files');
+  box.innerHTML = '';
+  const files = l.files || [];
+  $('#filesCount').textContent = files.length;
+  if (!files.length) {
+    box.append(h('div', { class: 'empty-note' }, 'Bu darsga fayl biriktirilmagan.'));
+    return;
+  }
+  files.forEach((f) => {
+    const ext = extOf(f.name);
+    const btns = h('div', { class: 'file-btns' });
+    if (ext === 'sql') {
+      btns.append(h('button', { class: 'btn small primary', onclick: () => openSqlFile(f) }, 'Editorda ochish'));
+    } else if (ext === 'bak') {
+      btns.append(h('button', { class: 'btn small primary', onclick: (e) => restoreBak(f, e.currentTarget) }, 'Bazaga tiklash'));
+    } else {
+      btns.append(h('button', { class: 'btn small', onclick: () => call('openFile', { url: f.url, name: f.name }).catch((e) => toast(e.message, 'err')) }, 'Ochish'));
+    }
+    btns.append(h('button', { class: 'btn small ghost', onclick: () => saveFile(f) }, 'Saqlash'));
+    box.append(h('div', { class: 'file-row' },
+      h('div', { class: 'file-ico ' + ext }, ext.toUpperCase()),
+      h('div', { class: 'file-info' }, h('strong', {}, f.name), h('span', {}, f.size || '')),
+      btns));
+  });
+  const hasBak = files.some((f) => extOf(f.name) === 'bak');
+  if (hasBak) {
+    box.append(h('p', { class: 'empty-note' }, '"Bazaga tiklash" .bak faylni yuklab, SQL Server\'ga avtomatik restore qiladi — SSMS kerak emas.'));
+  }
+}
+
+function renderLinks(l) {
+  const box = $('#tab-links');
+  box.innerHTML = '';
+  const links = l.links || [];
+  $('#linksCount').textContent = links.length;
+  if (!links.length) {
+    box.append(h('div', { class: 'empty-note' }, 'Bu darsda havolalar yo\'q.'));
+    return;
+  }
+  links.forEach((k) => {
+    box.append(h('div', { class: 'link-row' },
+      h('div', { class: 'file-ico' }, '↗'),
+      h('div', { class: 'file-info' }, h('strong', {}, k.title), h('span', {}, k.url)),
+      h('button', { class: 'btn small', onclick: () => call('openExternal', { url: k.url }) }, 'Ochish')));
+  });
+}
+
+async function saveFile(f) {
+  try {
+    const r = await call('saveFile', { url: f.url, name: f.name });
+    if (r && r.path) toast('Saqlandi: ' + r.path, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function openSqlFile(f) {
+  try {
+    const text = await call('getFileText', { url: f.url, name: f.name });
+    newTab(f.name, text);
+    if (document.body.classList.contains('view-lesson')) setView('split');
+    toast(`${f.name} ochildi. F5 — bajarish`);
+  } catch (e) { toast('Faylni ochib bo\'lmadi: ' + e.message, 'err'); }
+}
+
+async function restoreBak(f, btn) {
+  if (!state.conn || !state.conn.connected) { showConnDialog(); return; }
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Tiklanmoqda…';
+  try {
+    let r = await call('restoreBak', { url: f.url, name: f.name });
+    if (r.exists) {
+      if (!confirm(`"${r.database}" bazasi allaqachon bor. Uni backup'dagi asl holatiga qaytaraymi?\n(Bazaga kiritgan o'zgarishlaringiz o'chadi)`)) return;
+      r = await call('restoreBak', { url: f.url, name: f.name, overwrite: true });
+    }
+    toast(`"${r.database}" bazasi tayyor!`, 'ok');
+    await refreshDatabases();
+    await setDatabase(r.database);
+  } catch (e) {
+    toast('Restore xatosi: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+// ---------------- SQL editor ----------------
+let editor = null;
+const tabStates = new Map(); // id -> EditorState
+const completionComp = new Compartment();
+let schemaForCompletion = {};
+
+function makeState(doc) {
+  return EditorState.create({
+    doc,
+    extensions: [
+      lineNumbers(),
+      highlightActiveLineGutter(),
+      highlightActiveLine(),
+      history(),
+      drawSelection(),
+      indentOnInput(),
+      bracketMatching(),
+      closeBrackets(),
+      highlightSelectionMatches(),
+      autocompletion(),
+      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      completionComp.of(sql({ dialect: MSSQL, upperCaseKeywords: true, schema: schemaForCompletion })),
+      themeComp.of(document.documentElement.classList.contains('dark') ? oneDark : []),
+      placeholder('-- SQL kodini shu yerga yozing.\n-- F5 yoki Ctrl+Enter — bajarish (belgilangan qism yoki hammasi)'),
+      Prec.highest(keymap.of([
+        { key: 'F5', run: () => { runSql(); return true; } },
+        { key: 'Mod-Enter', run: () => { runSql(); return true; } },
+        { key: 'Mod-e', run: () => { runSql(); return true; } },
+        { key: 'Mod-/', run: toggleComment },
+        { key: 'Mod-k', run: toggleComment },
+      ])),
+      keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+      EditorView.updateListener.of((u) => { if (u.docChanged) saveTabsSoon(); }),
+    ],
+  });
+}
+
+function initEditor() {
+  if (!state.tabs || !state.tabs.length) {
+    state.tabs = [{ id: 't' + Date.now(), title: 'Query 1', doc: '' }];
+  }
+  state.tabs.forEach((t) => tabStates.set(t.id, makeState(t.doc || '')));
+  if (!state.tabs.find((t) => t.id === state.activeTab)) state.activeTab = state.tabs[0].id;
+  editor = new EditorView({ state: tabStates.get(state.activeTab), parent: $('#editor') });
+  renderTabs();
+}
+
+let saveTimer = null;
+function saveTabsSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveTabs, 400);
+}
+function saveTabs() {
+  tabStates.set(state.activeTab, editor.state);
+  store.set('tabs', state.tabs.map((t) => ({ ...t, doc: tabStates.get(t.id).doc.toString() })));
+  store.set('activeTab', state.activeTab);
+}
+
+function renderTabs() {
+  const bar = $('#editorTabs');
+  bar.innerHTML = '';
+  state.tabs.forEach((t) => {
+    const el = h('div', { class: 'etab' + (t.id === state.activeTab ? ' active' : ''), title: t.title },
+      h('span', { class: 'name' }, t.title),
+      h('button', { class: 'x', title: 'Yopish', onclick: (e) => { e.stopPropagation(); closeTab(t.id); } }, '×'));
+    el.onclick = () => switchTab(t.id);
+    el.ondblclick = () => {
+      const n = prompt('Tab nomi:', t.title);
+      if (n) { t.title = n; renderTabs(); saveTabs(); }
+    };
+    bar.append(el);
+  });
+  bar.append(h('button', { class: 'etab-add', title: 'Yangi query (Ctrl+N)', onclick: () => newTab() }, '+'));
+  const cur = state.tabs.find((t) => t.id === state.activeTab);
+  if (cur && cur.db && state.databases.includes(cur.db)) $('#dbSelect').value = cur.db;
+  $('#sbDb').textContent = cur && cur.db ? 'Baza: ' + cur.db : '';
+}
+
+function switchTab(id) {
+  if (id === state.activeTab) return;
+  tabStates.set(state.activeTab, editor.state);
+  state.activeTab = id;
+  editor.setState(tabStates.get(id));
+  renderTabs();
+  saveTabs();
+  editor.focus();
+}
+
+function newTab(title, doc = '') {
+  const n = state.tabs.length + 1;
+  const t = { id: 't' + Date.now() + Math.random().toString(36).slice(2, 6), title: title || `Query ${n}`, doc };
+  state.tabs.push(t);
+  tabStates.set(t.id, makeState(doc));
+  switchTab(t.id);
+  // Yangi tab yangi sessiya — bazani tanlanganga o'rnatamiz
+  const db = $('#dbSelect').value;
+  if (db) setDatabase(db);
+}
+
+function closeTab(id) {
+  const t = state.tabs.find((x) => x.id === id);
+  const doc = (id === state.activeTab ? editor.state : tabStates.get(id)).doc.toString();
+  if (doc.trim() && !confirm(`"${t.title}" yopilsinmi? Ichidagi kod o'chadi.`)) return;
+  call('sqlCloseSession', { sessionId: id }).catch(() => {});
+  const i = state.tabs.indexOf(t);
+  state.tabs.splice(i, 1);
+  tabStates.delete(id);
+  if (!state.tabs.length) {
+    const nt = { id: 't' + Date.now(), title: 'Query 1', doc: '' };
+    state.tabs.push(nt);
+    tabStates.set(nt.id, makeState(''));
+  }
+  if (id === state.activeTab) {
+    state.activeTab = state.tabs[Math.max(0, i - 1)].id;
+    editor.setState(tabStates.get(state.activeTab));
+  }
+  renderTabs();
+  saveTabs();
+}
+
+function insertIntoEditor(text) {
+  if (document.body.classList.contains('view-lesson')) setView('split');
+  const { state: st } = editor;
+  const end = st.doc.length;
+  const prefix = end && !st.doc.toString().endsWith('\n\n') ? (st.doc.toString().endsWith('\n') ? '\n' : '\n\n') : '';
+  editor.dispatch({ changes: { from: end, insert: prefix + text + '\n' }, selection: { anchor: end + prefix.length, head: end + prefix.length + text.length }, scrollIntoView: true });
+  editor.focus();
+  toast('Kod editorga qo\'shildi — belgilangan qism F5 bilan bajariladi');
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); newTab(); }
+  if (e.key === 'F5') { e.preventDefault(); runSql(); }
+});
+
+// ---------------- Bajarish ----------------
+async function runSql() {
+  if (state.running) return;
+  if (!state.conn || !state.conn.connected) { showConnDialog(); return; }
+  const sel = editor.state.selection.main;
+  const doc = editor.state.doc;
+  let script = doc.sliceString(sel.from, sel.to);
+  let lineOffset = 0;
+  if (!script.trim()) { script = doc.toString(); } else { lineOffset = doc.lineAt(sel.from).number - 1; }
+  if (!script.trim()) { toast('Avval SQL kod yozing'); return; }
+
+  const tabId = state.activeTab;
+  state.running = true;
+  $('#runBtn').disabled = true;
+  $('#stopBtn').disabled = false;
+  $('#execInfo').className = 'exec-info';
+  $('#execInfo').innerHTML = '<span class="spinner"></span> Bajarilmoqda…';
+  try {
+    const r = await call('sqlExecute', { sessionId: tabId, script, database: $('#dbSelect').value || null });
+    renderResults(r, lineOffset);
+    const t = state.tabs.find((x) => x.id === tabId);
+    if (t && r.database) { t.db = r.database; saveTabs(); }
+    if (/\b(create|drop|alter)\s+(database|table|view|proc|procedure|function)\b|\brestore\b/i.test(script)) {
+      await refreshDatabases();
+      if (!$('#objects').classList.contains('hidden')) loadObjects();
+    }
+    if (r.database) {
+      if (!state.databases.includes(r.database)) await refreshDatabases();
+      $('#dbSelect').value = r.database;
+      $('#sbDb').textContent = 'Baza: ' + r.database;
+    }
+  } catch (e) {
+    renderResults({ resultSets: [], messages: [{ kind: 'error', text: e.message }], elapsedMs: 0 }, 0);
+  } finally {
+    state.running = false;
+    $('#runBtn').disabled = false;
+    $('#stopBtn').disabled = true;
+  }
+}
+$('#runBtn').onclick = runSql;
+$('#stopBtn').onclick = () => call('sqlCancel', { sessionId: state.activeTab });
+
+function setResultsTab(t) {
+  $$('.results-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.rtab === t));
+  $('#rgrid').classList.toggle('hidden', t !== 'grid');
+  $('#rmsg').classList.toggle('hidden', t !== 'msg');
+}
+$$('.results-tabs button').forEach((b) => (b.onclick = () => setResultsTab(b.dataset.rtab)));
+
+function renderResults(r, lineOffset) {
+  const grid = $('#rgrid');
+  const msg = $('#rmsg');
+  grid.innerHTML = '';
+  msg.innerHTML = '';
+  const errors = (r.messages || []).filter((m) => m.kind === 'error');
+
+  (r.resultSets || []).forEach((rs, i) => {
+    const table = h('table', { class: 'grid' });
+    const thead = h('tr', {}, h('th', { class: 'rn' }, ''), rs.columns.map((c) => h('th', { title: c.type || '' }, c.name || '(No column name)')));
+    table.append(h('thead', {}, thead));
+    const tb = h('tbody');
+    const frag = document.createDocumentFragment();
+    rs.rows.forEach((row, ri) => {
+      const tr = document.createElement('tr');
+      const rn = document.createElement('td');
+      rn.className = 'rn';
+      rn.textContent = ri + 1;
+      tr.append(rn);
+      row.forEach((v, ci) => {
+        const td = document.createElement('td');
+        if (v === null) { td.className = 'null'; td.textContent = 'NULL'; }
+        else {
+          td.textContent = String(v);
+          if (rs.columns[ci].numeric) td.className = 'num';
+          if (String(v).length > 60) td.title = String(v);
+        }
+        tr.append(td);
+      });
+      frag.append(tr);
+    });
+    tb.append(frag);
+    table.append(tb);
+    const copyBtn = h('button', { onclick: () => copyResult(rs) }, 'Nusxa (Excel uchun)');
+    grid.append(h('div', { class: 'rset' },
+      h('div', { class: 'rset-head' }, h('span', {}, `Natija ${i + 1} · ${rs.rowCount} qator`), copyBtn),
+      h('div', { class: 'grid-wrap' }, table),
+      rs.truncated ? h('div', { class: 'trunc-note' }, `Faqat birinchi ${rs.rows.length} qator ko'rsatildi (jami ${rs.rowCount}).`) : null));
+  });
+
+  (r.messages || []).forEach((m) => {
+    let text = m.text;
+    let line = m.line;
+    if (line && lineOffset) {
+      line += lineOffset;
+      text = text.replace(/Line \d+/, 'Line ' + line);
+    }
+    const el = h('div', { class: 'msg ' + (m.kind === 'error' ? 'error' : m.kind === 'ok' ? 'ok' : 'muted') }, text);
+    if (m.kind === 'error' && line) {
+      el.title = 'Xato qatoriga o\'tish';
+      el.onclick = () => gotoLine(line);
+    }
+    msg.append(el);
+  });
+  $('#msgCount').textContent = (r.messages || []).length;
+
+  if (!(r.resultSets || []).length) {
+    grid.append(h('div', { class: 'empty' }, errors.length ? 'Xato yuz berdi — "Xabarlar" bo\'limiga qarang.' : 'Buyruq bajarildi. Qaytarilgan jadval yo\'q.'));
+  }
+  const rows = (r.resultSets || []).reduce((a, x) => a + x.rowCount, 0);
+  $('#sbRows').textContent = (r.resultSets || []).length ? `${rows} qator` : '';
+  const info = $('#execInfo');
+  if (r.cancelled) { info.className = 'exec-info err'; info.textContent = 'To\'xtatildi'; }
+  else if (errors.length) { info.className = 'exec-info err'; info.textContent = `✕ ${errors.length} ta xato · ${r.elapsedMs} ms`; }
+  else { info.className = 'exec-info'; info.textContent = `✓ Bajarildi · ${r.elapsedMs} ms`; }
+  setResultsTab(errors.length || !(r.resultSets || []).length ? 'msg' : 'grid');
+  if (errors.length && (r.resultSets || []).length) setResultsTab('grid');
+}
+
+function gotoLine(n) {
+  const doc = editor.state.doc;
+  if (n < 1 || n > doc.lines) return;
+  const line = doc.line(n);
+  editor.dispatch({ selection: { anchor: line.from, head: line.to }, scrollIntoView: true });
+  editor.focus();
+}
+
+function copyResult(rs) {
+  const esc = (v) => (v === null ? '' : String(v).replace(/\t|\r?\n/g, ' '));
+  const tsv = [rs.columns.map((c) => c.name).join('\t'), ...rs.rows.map((r) => r.map(esc).join('\t'))].join('\r\n');
+  navigator.clipboard.writeText(tsv).then(() => toast('Natija nusxalandi — Excel\'ga Ctrl+V qiling'));
+}
+
+// ---------------- Bazalar va obyektlar ----------------
+async function refreshDatabases() {
+  try {
+    state.databases = await call('listDatabases');
+  } catch { state.databases = []; }
+  const sel = $('#dbSelect');
+  const cur = sel.value;
+  sel.innerHTML = '';
+  state.databases.forEach((d) => sel.append(h('option', { value: d }, d)));
+  const tab = state.tabs.find((t) => t.id === state.activeTab);
+  const want = (tab && tab.db) || cur || 'master';
+  if (state.databases.includes(want)) sel.value = want;
+}
+async function setDatabase(db) {
+  try {
+    await call('setDatabase', { sessionId: state.activeTab, database: db });
+    const t = state.tabs.find((x) => x.id === state.activeTab);
+    if (t) { t.db = db; saveTabs(); }
+    if (state.databases.includes(db)) $('#dbSelect').value = db;
+    $('#sbDb').textContent = 'Baza: ' + db;
+    if (!$('#objects').classList.contains('hidden')) loadObjects();
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('#dbSelect').onchange = (e) => setDatabase(e.target.value);
+
+$('#objBtn').onclick = () => {
+  const o = $('#objects');
+  o.classList.toggle('hidden');
+  store.set('objOpen', !o.classList.contains('hidden'));
+  if (!o.classList.contains('hidden')) loadObjects();
+};
+$('#objRefresh').onclick = () => loadObjects();
+
+async function loadObjects() {
+  const db = $('#dbSelect').value;
+  $('#objDbName').textContent = db || 'Obyektlar';
+  const tree = $('#objTree');
+  tree.innerHTML = '<div class="empty-note" style="padding:8px">Yuklanmoqda…</div>';
+  try {
+    const o = await call('listObjects', { database: db });
+    tree.innerHTML = '';
+    // Avtoto'ldirish uchun sxema
+    schemaForCompletion = {};
+    o.tables.forEach((t) => { schemaForCompletion[t.name] = t.columns.map((c) => c.name); });
+    const comp = sql({ dialect: MSSQL, upperCaseKeywords: true, schema: schemaForCompletion });
+    editor.dispatch({ effects: completionComp.reconfigure(comp) });
+    for (const id of tabStates.keys()) if (id !== state.activeTab) tabStates.set(id, tabStates.get(id).update({ effects: completionComp.reconfigure(comp) }).state);
+
+    const group = (title, items, render) => {
+      const g = h('div', { class: 'obj-group' }, h('div', { class: 'og-head' }, `${title} (${items.length})`));
+      items.forEach((it) => g.append(render(it)));
+      tree.append(g);
+    };
+    group('Jadvallar', o.tables, (t) => {
+      const full = t.schema === 'dbo' ? t.name : `${t.schema}.${t.name}`;
+      const cols = h('div', { class: 'obj-cols hidden' }, t.columns.map((c) =>
+        h('div', { class: 'obj-col', title: 'Editorga qo\'shish', onclick: () => insertAtCursor(c.name) }, c.name, ' ', h('em', {}, c.type))));
+      const tw = h('span', { class: 'tw' }, '▸');
+      const item = h('div', { class: 'obj-item', title: 'Bosing: ustunlar · 2 marta: SELECT TOP 100' }, tw, '▦ ', full);
+      item.onclick = () => { cols.classList.toggle('hidden'); tw.textContent = cols.classList.contains('hidden') ? '▸' : '▾'; };
+      item.ondblclick = () => { insertAtCursor(`SELECT TOP (100) * FROM ${full};`); runSelectionLater(); };
+      return h('div', {}, item, cols);
+    });
+    group('View\'lar', o.views, (v) => h('div', { class: 'obj-item', ondblclick: () => insertAtCursor(`SELECT * FROM ${v.schema}.${v.name};`) }, h('span', { class: 'tw' }, ''), '◫ ', `${v.schema}.${v.name}`));
+    group('Procedure\'lar', o.procedures, (p) => h('div', { class: 'obj-item', ondblclick: () => insertAtCursor(`EXEC ${p.schema}.${p.name};`) }, h('span', { class: 'tw' }, ''), 'ƒ ', `${p.schema}.${p.name}`));
+  } catch (e) {
+    tree.innerHTML = '';
+    tree.append(h('div', { class: 'empty-note', style: 'padding:8px' }, e.message));
+  }
+}
+function insertAtCursor(text) {
+  const sel = editor.state.selection.main;
+  editor.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from, head: sel.from + text.length } });
+  editor.focus();
+}
+function runSelectionLater() { setTimeout(runSql, 0); }
+
+// ---------------- Ulanish ----------------
+async function checkConnection(server) {
+  const pill = $('#connPill');
+  pill.className = 'conn-pill';
+  $('.conn-text', pill).textContent = 'Ulanmoqda…';
+  try {
+    state.conn = await call(server ? 'sqlConnect' : 'sqlStatus', server ? { server } : {});
+  } catch (e) {
+    state.conn = { connected: false, error: e.message };
+  }
+  const c = state.conn;
+  if (c.connected) {
+    pill.classList.add('ok');
+    $('.conn-text', pill).textContent = c.server.replace('(localdb)\\MSSQLLocalDB', 'LocalDB');
+    $('#sbServer').textContent = c.server + (c.version ? ' · ' + c.version : '');
+    await refreshDatabases();
+    const t = state.tabs.find((x) => x.id === state.activeTab);
+    if (t && t.db) setDatabase(t.db);
+  } else {
+    pill.classList.add('err');
+    $('.conn-text', pill).textContent = 'SQL Server topilmadi';
+    $('#sbServer').textContent = 'Ulanmagan';
+  }
+  return c;
+}
+$('#connPill').onclick = showConnDialog;
+
+function showConnDialog() {
+  const c = state.conn || {};
+  const body = h('div');
+  if (c.connected) {
+    body.append(h('div', { class: 'status-box ok' }, `✓ Ulangan: ${c.server}`), h('div', { class: 'muted' }, c.version || ''));
+  } else {
+    body.append(h('div', { class: 'status-box err' }, 'SQL Server\'ga ulanib bo\'lmadi.'),
+      c.error ? h('div', { class: 'muted', style: 'margin-bottom:10px' }, c.error) : null);
+    if (!c.localDbInstalled) {
+      const btn = h('button', { class: 'btn primary' }, 'LocalDB\'ni o\'rnatish');
+      btn.onclick = async () => {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> O\'rnatilmoqda… (Windows ruxsat so\'rashi mumkin)';
+        try {
+          await call('installLocalDb');
+          toast('LocalDB o\'rnatildi', 'ok');
+          closeModal();
+          await checkConnection();
+        } catch (e) {
+          toast(e.message, 'err');
+          btn.disabled = false;
+          btn.textContent = 'Qayta urinish';
+        }
+      };
+      body.append(h('p', {}, 'Dastur ichidagi SQL Server (LocalDB) hali o\'rnatilmagan. Uni bitta tugma bilan o\'rnatish mumkin (~60 MB, admin ruxsati kerak):'), btn);
+    }
+  }
+  if (c.instances && c.instances.length) {
+    body.append(h('h3', { style: 'font-size:14px;margin:18px 0 4px' }, 'Kompyuterda topilgan serverlar'));
+    c.instances.forEach((s) => body.append(h('div', { class: 'inst' },
+      h('code', {}, s), h('span', { class: 'spacer' }),
+      h('button', { class: 'btn small', onclick: async () => { closeModal(); await checkConnection(s); } }, 'Ulanish'))));
+  }
+  const inp = h('input', { placeholder: 'Masalan: .\\SQLEXPRESS yoki localhost', value: c.server || '' });
+  body.append(h('h3', { style: 'font-size:14px;margin:18px 0 4px' }, 'Boshqa server'),
+    h('div', { class: 'field' }, inp, h('button', { class: 'btn', onclick: async () => { closeModal(); await checkConnection(inp.value.trim()); } }, 'Ulanish')),
+    h('div', { class: 'muted' }, 'Windows Authentication ishlatiladi.'));
+  modal('SQL Server ulanishi', body);
+}
+
+$('#fmtHint').onclick = () => {
+  const rows = [
+    ['F5 / Ctrl+Enter', 'Bajarish (belgilangan qism yoki hammasi)'],
+    ['Ctrl+N', 'Yangi query tab'],
+    ['Ctrl+/ yoki Ctrl+K', 'Izohga olish / olib tashlash'],
+    ['Ctrl+F', 'Qidirish'],
+    ['Ctrl+Space', 'Avtoto\'ldirish'],
+    ['Tab nomiga 2 marta bosish', 'Tab nomini o\'zgartirish'],
+    ['Jadvalga 2 marta bosish', 'SELECT TOP (100) * …'],
+  ];
+  modal('Klaviatura yorliqlari', h('table', {}, rows.map(([k, v]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, v)))));
+};
+
+// C# dan kelgan voqealar
+on('status', (s) => { if (s && s.text) toast(s.text, s.kind || ''); });
+
+// ---------------- Ishga tushirish ----------------
+applyTheme(store.get('dark', false));
+setView(store.get('view', 'split'));
+initEditor();
+if (store.get('objOpen', false)) $('#objects').classList.remove('hidden');
+loadCourse(false);
+checkConnection().then(() => { if (store.get('objOpen', false)) loadObjects(); });
+if (!isHost) console.info('Mock rejim: C# host yo\'q');

@@ -1,0 +1,83 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versiya
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart('v') }
+          else { $v = "0.1.${{ github.run_number }}" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $v"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: UI build
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: .NET publish
+        run: dotnet publish src/SqlKurs/SqlKurs.csproj -c Release -o publish -p:Version=${{ steps.ver.outputs.version }}
+
+      - name: SqlLocalDB.msi yuklab olish
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force prereq, media | Out-Null
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?linkid=2216019" -OutFile ssei.exe
+          $p = Start-Process .\ssei.exe -ArgumentList "/ACTION=Download","/MEDIAPATH=$pwd\media","/MEDIATYPE=LocalDB","/QUIET" -Wait -PassThru
+          Write-Host "SSEI exit: $($p.ExitCode)"
+          $msi = Get-ChildItem -Recurse media -Filter SqlLocalDB.msi | Select-Object -First 1
+          if (-not $msi) { Get-ChildItem -Recurse media; throw "SqlLocalDB.msi topilmadi" }
+          Copy-Item $msi.FullName prereq\SqlLocalDB.msi
+          Get-Item prereq\SqlLocalDB.msi | Format-List Name, Length
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" installer\SqlKurs.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC xato: $LASTEXITCODE" }
+          Get-ChildItem out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SqlKurs-Setup-${{ steps.ver.outputs.version }}
+          path: out/*.exe
+
+      - name: GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.exe
+          name: SQL kursi ${{ steps.ver.outputs.version }}
+          body: |
+            **SQL kursi (uMaxmudov.uz)** — Windows uchun o'rnatuvchi.
+
+            1. `SqlKurs-Setup-${{ steps.ver.outputs.version }}.exe` ni yuklab oling.
+            2. Ishga tushiring (administrator ruxsati so'raladi — SQL Server LocalDB o'rnatiladi).
+            3. Ish stolidagi **SQL kursi** belgisini oching.
+
+            Talablar: Windows 10/11 (64-bit), internet (videodarslar uchun).
