@@ -1,6 +1,16 @@
 # SQL kursi — Windows dasturi
 
-[uMaxmudov.uz/kurslar/sql](https://umaxmudov.uz/kurslar/sql) kursi uchun Windows dasturi. Unda videodarslar, dars matnlari va fayllar bor, ichida esa **SQL Server muhiti** ham mavjud.
+[uMaxmudov.uz/kurslar/sql](https://umaxmudov.uz/kurslar/sql) kursi uchun **bepul** Windows dasturi. Unda videodarslar, dars matnlari va fayllar bor, ichida esa **SQL Server muhiti** ham mavjud: SQL'ni o'rganish uchun boshqa hech narsa o'rnatish shart emas.
+
+## ⬇️ Yuklab olish
+
+1. **[Releases](https://github.com/wmteam95/sql-kurs/releases/latest)** sahifasidan `SqlKurs-Setup-X.Y.Z.exe` faylini yuklab oling.
+2. Faylni ishga tushiring. Windows administrator ruxsatini so'raydi, chunki SQL Server LocalDB ham o'rnatiladi.
+3. Ish stolidagi **SQL kursi** belgisini oching.
+
+> Windows "SmartScreen" ogohlantirish chiqarsa: **More info → Run anyway** ni bosing (dastur hozircha raqamli imzolanmagan).
+
+**Talablar:** Windows 10/11 (64-bit), videodarslar uchun internet.
 
 ## Imkoniyatlar
 
