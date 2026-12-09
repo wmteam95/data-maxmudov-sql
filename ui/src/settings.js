@@ -1,6 +1,11 @@
 // Sozlamalar: mavzular, shriftlar, masshtab, versiya.
 import { $, h, store, toast, modal } from './util.js';
-import { call } from './bridge.js';
+import { call, isHost } from './bridge.js';
+
+// Tashqi havola: dasturda tizim brauzerida ochiladi
+function ext(url, text) {
+  return h('a', { href: url, target: '_blank', rel: 'noopener', onclick: (e) => { if (isHost) { e.preventDefault(); call('openExternal', { url }); } } }, text);
+}
 
 export const THEMES = [
   { id: 'light', name: "Yorug'", note: 'Kunduzi' },
@@ -149,9 +154,9 @@ export { notesEl };
 const SECTIONS = [
   { id: 'look', icon: '◐', name: "Ko'rinish", sub: "Dastur ranglari. Tanlov darhol qo'llanadi." },
   { id: 'font', icon: 'Aa', name: "Shrift va o'lcham", sub: "Dars matni va SQL editor uchun alohida sozlanadi." },
-  { id: 'update', icon: '↻', name: 'Yangilanishlar', sub: "Dasturning yangi versiyasini tekshirish va o'rnatish." },
+  { id: 'update', icon: '↻', name: 'Yangilanishlar', sub: "Dasturda ikki xil yangilanish bor: kurs (darslar) va dasturning o'zi. Ular bir-biriga bog'liq emas." },
   { id: 'conn', icon: '⛁', name: 'SQL Server', sub: 'Dastur qaysi SQL Server bilan ishlayotgani.' },
-  { id: 'about', icon: 'ⓘ', name: 'Dastur haqida', sub: '' },
+  { id: 'about', icon: 'ⓘ', name: 'Dastur haqida', sub: 'DM SQL — Data Maxmudov' },
 ];
 let lastSection = 'look';
 
@@ -201,9 +206,23 @@ const RENDER = {
           seg([12, 13, 14, 16, 18, 20], settings.editorSize, (v) => set('editorSize', v), (v) => v + 'px'))),
       h('div', { class: 'font-preview' }, "Dars matni shunday ko'rinadi. ", h('code', {}, 'SELECT * FROM customers;')));
   },
-  update(info) {
+  update(info, extra) {
+    // 1) Kurs (darslar) yangilanishi
+    const cStatus = h('span', { class: 'upd-status' }, '');
+    const cBtn = h('button', { class: 'btn' }, '↻ Kursni hozir yangilash');
+    cBtn.onclick = async () => {
+      cBtn.disabled = true;
+      cStatus.className = 'upd-status';
+      cStatus.textContent = 'Saytdan olinmoqda…';
+      try { await extra.refreshCourse(); cStatus.className = 'upd-status ok'; cStatus.textContent = '✓ Darslar saytdagi holatga keltirildi'; }
+      catch (e) { cStatus.textContent = "Yangilab bo'lmadi: " + e.message; }
+      cBtn.disabled = false;
+    };
+    const cAt = store.get('courseUpdatedAt', 0);
+
+    // 2) Dastur yangilanishi
     const status = h('span', { class: 'upd-status' }, '');
-    const chk = h('button', { class: 'btn primary' }, 'Yangilanishni tekshirish');
+    const chk = h('button', { class: 'btn primary' }, 'Yangi versiyani tekshirish');
     chk.onclick = async () => {
       chk.disabled = true;
       status.className = 'upd-status';
@@ -218,26 +237,62 @@ const RENDER = {
     auto.checked = settings.autoUpdate;
     auto.onchange = () => set('autoUpdate', auto.checked);
     const last = store.get('lastUpdateCheck', 0);
+
     return h('div', {},
-      h('div', { class: 'set-row' }, h('label', {}, "O'rnatilgan versiya"), h('div', { class: 'ctl' }, h('strong', {}, info.version))),
-      h('div', { class: 'set-row col' }, h('div', { class: 'ctl' }, chk, status),
-        last ? h('div', { class: 'upd-status' }, 'Oxirgi tekshiruv: ' + new Date(last).toLocaleString()) : null),
-      h('div', { class: 'set-row' }, h('label', {}, 'Avtomatik'),
-        h('label', { class: 'ctl', style: 'font-size:13px' }, auto, 'Dastur ochilganda tekshirish (kuniga 1 marta)')));
+      h('div', { class: 'set-box' },
+        h('h3', {}, '📚 Kurs (darslar)', h('span', { class: 'tag' }, 'saytdan')),
+        h('p', {}, "Darslar, videolar, dars matnlari va fayllar umaxmudov.uz saytidan olinadi. Saytga yangi dars qo'shilsa yoki biror dars tuzatilsa, dastur buni o'zi oladi — dasturni qayta o'rnatish shart emas."),
+        h('ul', {},
+          h('li', {}, "Dastur ochilganda kursni saytdan tekshiradi (oxirgi tekshiruvdan 6 soat o'tgan bo'lsa)."),
+          h('li', {}, 'Yangi darslar ro\'yxatda "Yangi" belgisi bilan chiqadi.'),
+          h('li', {}, "Internet bo'lmasa, oxirgi saqlangan nusxa ko'rsatiladi.")),
+        h('div', { class: 'ctl' }, cBtn, cStatus),
+        cAt ? h('div', { class: 'upd-status', style: 'margin-top:6px' }, 'Oxirgi yangilanish: ' + new Date(cAt).toLocaleString()) : null),
+      h('div', { class: 'set-box' },
+        h('h3', {}, '🧩 Dastur', h('span', { class: 'tag' }, 'versiya ' + info.version)),
+        h('p', {}, "Dasturning o'zi — oyna, SQL editor, mavzular va yangi imkoniyatlar. Yangi versiya chiqqanda dastur yuqorida xabar ko'rsatadi, \"Yangilash\" bosilsa o'zi yuklab o'rnatadi. Progress, kodlaringiz va bazalaringiz saqlanib qoladi."),
+        h('div', { class: 'ctl' }, chk, status),
+        last ? h('div', { class: 'upd-status', style: 'margin-top:6px' }, 'Oxirgi tekshiruv: ' + new Date(last).toLocaleString()) : null,
+        h('label', { class: 'ctl', style: 'font-size:13px; margin-top:10px' }, auto, 'Dastur ochilganda yangi versiyani avtomatik tekshirish (kuniga 1 marta)'),
+        h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn small ghost', onclick: () => extra.whatsNew && extra.whatsNew() }, "Nima yangi — o'zgarishlar ro'yxati"))));
   },
   conn(info, extra) {
     return h('div', {},
       h('p', { style: 'margin:0 0 12px' }, "Dastur ichidagi LocalDB yoki kompyuterdagi SQL Server Express'ga ulanish mumkin."),
       h('button', { class: 'btn', onclick: () => extra.connection && extra.connection() }, 'Ulanish oynasini ochish'));
   },
-  about(info, extra) {
-    return h('div', {},
-      h('div', { class: 'about-app', style: 'margin-bottom:16px' }, h('span', { class: 'brand-mark dm' }, 'DM'),
-        h('div', {}, h('strong', { style: 'font-size:17px' }, 'DM SQL'), h('div', { class: 'upd-status' }, `Data Maxmudov · versiya ${info.version}`))),
-      h('p', { style: 'margin:0 0 14px; line-height:1.6' }, "SQL kursi uchun bepul dastur: videodarslar, dars fayllari va tayyor SQL Server muhiti bitta oynada."),
-      h('div', { class: 'btn-row' },
-        h('button', { class: 'btn small', onclick: () => extra.whatsNew && extra.whatsNew() }, 'Nima yangi'),
-        h('button', { class: 'btn small', onclick: () => call('openExternal', { url: 'https://umaxmudov.uz/kurslar/sql' }) }, 'Kurs sayti ↗'),
-        h('button', { class: 'btn small', onclick: () => call('openExternal', { url: 'https://github.com/wmteam95/data-maxmudov-sql' }) }, 'Manba kodi (GitHub) ↗')));
+  about(info) {
+    const tech = [
+      ['C# va .NET 10', 'https://dotnet.microsoft.com/', 'dasturning asosi (Windows qismi)'],
+      ['WPF + WebView2', 'https://developer.microsoft.com/microsoft-edge/webview2/', 'oyna va interfeysni ko\'rsatish'],
+      ['HTML, CSS, JavaScript', 'https://developer.mozilla.org/docs/Web/JavaScript', 'interfeys: darslar, sahifalar, sozlamalar'],
+      ['CodeMirror 6', 'https://codemirror.net/', 'SQL editor va avtoto\'ldirish'],
+      ['SQL Server Express LocalDB', 'https://learn.microsoft.com/sql/database-engine/configure-windows/sql-server-express-localdb', 'dastur ichidagi SQL Server'],
+      ['Microsoft.Data.SqlClient', 'https://learn.microsoft.com/sql/connect/ado-net/introduction-microsoft-data-sqlclient-namespace', 'SQL Server\'ga ulanish'],
+      ['Inno Setup', 'https://jrsoftware.org/isinfo.php', 'Windows o\'rnatuvchisi (installer)'],
+      ['GitHub Actions', 'https://github.com/features/actions', 'har bir versiyani avtomatik yig\'ish'],
+    ];
+    return h('div', { class: 'about-text' },
+      h('div', { class: 'about-app', style: 'margin-bottom:14px' }, h('span', { class: 'brand-mark dm' }, 'DM'),
+        h('div', {}, h('strong', { style: 'font-size:17px' }, 'DM SQL'), h('div', { class: 'upd-status' }, `Data Maxmudov · versiya ${info.version} · bepul`))),
+
+      h('h3', {}, 'Kurs haqida'),
+      h('p', {}, 'Ushbu SQL kursi YouTube\'dagi ', ext('https://youtu.be/SSKVgrwhzus', 'Data with Baraa kursi'),
+        ' asosida ', h('strong', {}, 'Maxmudov Valijon'), ' tomonidan o\'zbek tilida tayyorlangan va ',
+        ext('https://www.youtube.com/playlist?list=PLZlaW7jCYDL3to76v9yWRiKgNClQQjt_C', 'YouTube\'ga joylangan'),
+        '. O\'rganish qulay bo\'lishi uchun kurs dars matnlari va mashq fayllari bilan ',
+        ext('https://umaxmudov.uz/kurslar/sql', 'umaxmudov.uz'), ' saytiga joylandi. O\'quvchilarga yanada qulaylik yaratish maqsadida esa Windows uchun shu dastur chiqarildi.'),
+
+      h('h3', {}, 'Dastur qanday ishlaydi'),
+      h('ul', {},
+        h('li', {}, h('strong', {}, 'Darslar saytdan olinadi: '), 'saytga yangi dars qo\'shilsa, dasturda ham paydo bo\'ladi.'),
+        h('li', {}, h('strong', {}, 'Videolar YouTube\'dan ochiladi, '), 'shuning uchun ularni ko\'rish uchun internet kerak.'),
+        h('li', {}, h('strong', {}, 'SQL kod internetsiz ishlaydi: '), 'kompyuterga o\'rnatilgan SQL Server LocalDB ishlatiladi.'),
+        h('li', {}, h('strong', {}, 'Ma\'lumotlaringiz kompyuteringizda qoladi: '), 'progress, yozgan kodlaringiz va bazalaringiz hech qayerga yuborilmaydi, ro\'yxatdan o\'tish ham yo\'q.')),
+
+      h('h3', {}, 'Dastur qanday yaratilgan'),
+      h('p', {}, 'Dastur ', ext('https://claude.ai', 'Claude'), ' (Anthropic\'ning sun\'iy intellekti) yordamida yig\'ilgan: g\'oya, talablar va sinovlar — muallifdan, kod — Claude\'dan. To\'liq kod ochiq: ',
+        ext('https://github.com/wmteam95/data-maxmudov-sql', 'github.com/wmteam95/data-maxmudov-sql'), '.'),
+      h('ul', { class: 'tech' }, tech.map(([n, u, d]) => h('li', {}, ext(u, n), h('span', {}, d)))));
   },
 };

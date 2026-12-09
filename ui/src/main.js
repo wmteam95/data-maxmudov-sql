@@ -143,6 +143,8 @@ async function loadCourse(refresh = false) {
     renderNav();
     const total = state.lessons.reduce((a, l) => a + (l.duration || 0), 0);
     $('#courseMeta').textContent = `${state.lessons.length} ta dars · ${fmtMin(total)}` + (source === 'cache' ? ' · oflayn nusxa' : source === 'snapshot' ? ' · ichki nusxa' : '');
+    state.courseSource = source;
+    store.set('courseUpdatedAt', Date.now());
     if (refresh) toast(source === 'network' ? 'Kurs saytdan yangilandi' : 'Internet yo\'q — saqlangan nusxa ko\'rsatildi', source === 'network' ? 'ok' : '');
     const last = store.get('lastLesson', null);
     openLesson(state.lessons.find((l) => l.slug === last) || state.lessons[0], false);
@@ -151,7 +153,6 @@ async function loadCourse(refresh = false) {
     $('#lessonNav').append(h('div', { class: 'empty-note', style: 'padding:16px' }, 'Kursni yuklab bo\'lmadi: ' + e.message));
   }
 }
-$('#refreshCourse').onclick = () => loadCourse(true);
 
 function renderNav() {
   const nav = $('#lessonNav');
@@ -824,7 +825,7 @@ setView(store.get('view', 'split'));
 
 // ---------------- Sahifalar, sozlamalar, yangilanish ----------------
 function go(where) {
-  if (where === 'settings') { openSettings({ whatsNew: showWhatsNew, connection: showConnDialog }); return; }
+  if (where === 'settings') { openSettings({ whatsNew: showWhatsNew, connection: showConnDialog, refreshCourse: () => loadCourse(true) }); return; }
   if (where === 'lessons') { closePage(); requestAnimationFrame(() => editor && editor.requestMeasure()); return; }
   openPage(where, { course: state.course, go, goLessons: () => go('lessons') });
 }
@@ -832,17 +833,7 @@ $$('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
 $('#settingsBtn').onclick = () => go('settings');
 
 // Navigatsiya joylashuvi: A = yuqori tablar, B = chap panel
-function setLayout(v) { document.body.dataset.layout = v; store.set('layout', v); }
-setLayout(store.get('layout', 'tabs'));
-if (!isHost) {
-  const sw = h('div', { class: 'proto-switch' }, 'Maket:');
-  [['tabs', 'A · Yuqorida'], ['rail', 'B · Chapda']].forEach(([v, label]) => {
-    const b = h('button', { class: document.body.dataset.layout === v ? 'on' : '' }, label);
-    b.onclick = () => { setLayout(v); [...sw.querySelectorAll('button')].forEach((x) => x.classList.toggle('on', x === b)); };
-    sw.append(b);
-  });
-  document.body.append(sw);
-}
+document.body.dataset.layout = 'rail';
 
 const CHANGELOG = [
   { v: '1.1.0', notes: `- Yangi nom: Data Maxmudov — SQL

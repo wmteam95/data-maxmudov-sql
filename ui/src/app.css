@@ -576,13 +576,13 @@ body.on-page .main { display: none; }
 body.on-page .view-switch { visibility: hidden; }
 
 /* Sozlamalar: chapda menyu, o'ngda bo'lim */
-.set-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 460px; }
+.set-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); height: min(620px, calc(100vh - 160px)); }
 .set-menu { border-right: 1px solid var(--line); padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--panel-2); }
 .set-menu button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--text); }
 .set-menu button:hover { background: var(--panel); }
 .set-menu button.on { background: var(--accent-soft); color: var(--accent-2); font-weight: 600; }
 .set-menu button .i { width: 18px; text-align: center; opacity: .8; }
-.set-pane { padding: 18px 22px 24px; overflow: auto; max-height: 70vh; }
+.set-pane { padding: 18px 22px 24px; overflow-y: auto; min-height: 0; }
 .set-pane h2 { font-size: 18px; margin: 0 0 4px; }
 .set-pane .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
 .modal-card.wide .modal-body { padding: 0; }
@@ -595,3 +595,17 @@ body.on-page .view-switch { visibility: hidden; }
 }
 .proto-switch button { border: 0; border-radius: 999px; padding: 4px 10px; background: transparent; color: inherit; font-size: 12px; }
 .proto-switch button.on { background: var(--accent); color: var(--on-accent); }
+
+.modal-card.wide { overflow: hidden; }
+.set-box { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; background: var(--panel); }
+.set-box h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.set-box p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.6; color: var(--text); }
+.set-box ul { margin: 0 0 10px; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+.set-box .tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-2); }
+.about-text p, .about-text li { font-size: 14px; line-height: 1.65; }
+.about-text h3 { font-size: 14px; margin: 18px 0 6px; }
+.about-text a { color: var(--accent); }
+.tech { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.tech li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel); font-size: 13px; line-height: 1.45; }
+.tech li a { font-weight: 600; }
+.tech li span { display: block; color: var(--muted); font-size: 12px; }
