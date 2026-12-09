@@ -1,48 +1,19 @@
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, placeholder } from '@codemirror/view';
 import { EditorState, Compartment, Prec } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap, indentWithTab, toggleComment } from '@codemirror/commands';
-import { syntaxHighlighting, defaultHighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
+import { syntaxHighlighting, HighlightStyle, bracketMatching, indentOnInput } from '@codemirror/language';
+import { tags as t } from '@lezer/highlight';
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { sql, MSSQL } from '@codemirror/lang-sql';
-import { oneDark } from '@codemirror/theme-one-dark';
 import DOMPurify from 'dompurify';
 import { call, on, isHost } from './bridge.js';
+import { settings, applySettings, openSettings, checkUpdate, notesEl } from './settings.js';
+import { openPage, closePage, isPageOpen, refreshSite } from './pages.js';
+import { explainError } from './errors.js';
 
-// ---------------- Yordamchilar ----------------
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const h = (tag, attrs = {}, ...kids) => {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (k === 'class') el.className = v;
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (v === true) el.setAttribute(k, '');
-    else if (v !== false && v != null) el.setAttribute(k, v);
-  }
-  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(kid));
-  return el;
-};
-const store = {
-  get(k, d) { try { const v = localStorage.getItem('sqlkurs.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('sqlkurs.' + k, JSON.stringify(v)); } catch { /* */ } },
-};
-function toast(text, kind = '') {
-  const t = h('div', { class: 'toast ' + kind }, text);
-  $('#toasts').append(t);
-  setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3500);
-}
-function modal(title, body) {
-  $('#modalTitle').textContent = title;
-  const b = $('#modalBody');
-  b.innerHTML = '';
-  b.append(body);
-  $('#modal').classList.remove('hidden');
-}
-function closeModal() { $('#modal').classList.add('hidden'); }
-$('#modalClose').onclick = closeModal;
-$('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeModal(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+import { $, $$, h, store, toast, modal, closeModal } from './util.js';
+export { refreshSite };
 
 function ytId(url) {
   if (!url) return null;
@@ -65,18 +36,30 @@ const state = {
 };
 
 // ---------------- Mavzu (tun/kun) ----------------
-const themeComp = new Compartment();
-function applyTheme(dark) {
-  document.documentElement.classList.toggle('dark', dark);
-  store.set('dark', dark);
-  if (!editor) return;
-  const eff = themeComp.reconfigure(dark ? oneDark : []);
-  editor.dispatch({ effects: eff });
-  for (const id of tabStates.keys()) {
-    if (id !== state.activeTab) tabStates.set(id, tabStates.get(id).update({ effects: themeComp.reconfigure(dark ? oneDark : []) }).state);
-  }
-}
-$('#themeBtn').onclick = () => applyTheme(!document.documentElement.classList.contains('dark'));
+// Editor ko'rinishi — barcha mavzular CSS o'zgaruvchilari orqali
+const editorTheme = EditorView.theme({
+  '&': { backgroundColor: 'var(--editor-bg)', color: 'var(--text)' },
+  '.cm-content': { caretColor: 'var(--text)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text)', borderLeftWidth: '2px' },
+  '.cm-gutters': { backgroundColor: 'var(--editor-bg)', color: 'var(--gutter-ink)', border: 'none', borderRight: '1px solid var(--line)' },
+  '.cm-activeLine': { backgroundColor: 'var(--active-line)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--active-line)', color: 'var(--text)' },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'var(--sel-editor) !important' },
+  '.cm-matchingBracket': { backgroundColor: 'var(--sel-editor)', outline: '1px solid var(--line-2)' },
+  '.cm-selectionMatch': { backgroundColor: 'color-mix(in srgb, var(--sel-editor) 55%, transparent)' },
+  '.cm-placeholder': { color: 'var(--gutter-ink)' },
+  '.cm-panels': { backgroundColor: 'var(--panel-2)', color: 'var(--text)' },
+});
+const sqlHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: 'var(--syn-kw)', fontWeight: '500' },
+  { tag: [t.string, t.special(t.string)], color: 'var(--syn-str)' },
+  { tag: [t.number, t.bool, t.null], color: 'var(--syn-num)' },
+  { tag: [t.lineComment, t.blockComment, t.comment], color: 'var(--syn-com)', fontStyle: 'italic' },
+  { tag: [t.typeName, t.standard(t.typeName)], color: 'var(--syn-type)' },
+  { tag: [t.standard(t.name), t.function(t.variableName)], color: 'var(--syn-fn)' },
+  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--syn-op)' },
+  { tag: [t.special(t.name), t.variableName], color: 'var(--text)' },
+]);
 
 // ---------------- Ko'rinish (dars / ikkalasi / SQL) ----------------
 function setView(v) {
@@ -173,6 +156,11 @@ function renderNav() {
   const nav = $('#lessonNav');
   nav.innerHTML = '';
   const collapsed = new Set(store.get('collapsed', []));
+  // Yangi darslar: oldin ko'rilmagan slug'lar "Yangi" belgisi bilan
+  const known = store.get('knownLessons', null);
+  const seen = new Set(store.get('seenLessons', []));
+  state.newSlugs = new Set(known ? state.lessons.map((l) => l.slug).filter((x) => !known.includes(x) && !seen.has(x)) : []);
+  store.set('knownLessons', [...new Set([...(known || []), ...state.lessons.map((l) => l.slug)])].filter((x) => !state.newSlugs.has(x)));
   state.course.sections.forEach((s, i) => {
     const sec = h('div', { class: 'section' + (collapsed.has(s.id) ? ' collapsed' : '') });
     const head = h('button', { class: 'section-head' }, h('span', { class: 'num' }, String(i + 1)), h('span', {}, s.title), h('span', { class: 'caret' }, '▾'));
@@ -185,7 +173,7 @@ function renderNav() {
     s.lessons.forEach((l) => {
       const li = h('li', { class: 'lesson-item', 'data-slug': l.slug, title: l.title },
         h('span', { class: 'check' }, '✓'),
-        h('span', { class: 't' }, l.title),
+        h('span', { class: 't' }, l.title, state.newSlugs.has(l.slug) ? h('span', { class: 'new-badge' }, 'Yangi') : null),
         h('span', { class: 'd' }, (l.duration || 0) + "'"));
       li.onclick = () => openLesson(state.lessons.find((x) => x.slug === l.slug));
       ul.append(li);
@@ -213,6 +201,13 @@ function updateProgress() {
 
 function openLesson(l, scroll = true) {
   if (!l) return;
+  if (isPageOpen()) closePage();
+  if (state.newSlugs && state.newSlugs.has(l.slug)) {
+    state.newSlugs.delete(l.slug);
+    store.set('seenLessons', [...new Set([...store.get('seenLessons', []), l.slug])]);
+    const b = $(`.lesson-item[data-slug="${CSS.escape(l.slug)}"] .new-badge`);
+    if (b) b.remove();
+  }
   state.current = l;
   store.set('lastLesson', l.slug);
   const idx = state.lessons.indexOf(l);
@@ -226,7 +221,10 @@ function openLesson(l, scroll = true) {
   const vw = $('#videoWrap');
   vw.innerHTML = '';
   const id = ytId(l.youtubeUrl);
-  if (id) {
+  if (id && !isHost) {
+    // Brauzerdagi namuna rejimi: YouTube pleyer o'rnida belgi
+    vw.append(h('div', { class: 'video-placeholder' }, h('div', {}, h('div', { class: 'play' }, '▶'), h('div', {}, l.title), h('small', {}, 'Dasturda bu yerda YouTube video ochiladi'))));
+  } else if (id) {
     vw.append(h('iframe', {
       src: `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1`,
       title: l.title,
@@ -380,6 +378,20 @@ let editor = null;
 const tabStates = new Map(); // id -> EditorState
 const completionComp = new Compartment();
 let schemaForCompletion = {};
+const sqlLang = () => sql({ dialect: MSSQL, upperCaseKeywords: true, schema: schemaForCompletion });
+function updateCompletion(tables) {
+  const ns = {};
+  state.databases.forEach((d) => { ns[d] = {}; });
+  const dbo = {};
+  (tables || []).forEach((tb) => { const cols = tb.columns.map((c) => c.name); ns[tb.name] = cols; dbo[tb.name] = cols; });
+  ns.dbo = dbo;
+  const cur = $('#dbSelect').value;
+  if (cur) ns[cur] = { dbo };
+  schemaForCompletion = ns;
+  const comp = sqlLang();
+  editor.dispatch({ effects: completionComp.reconfigure(comp) });
+  for (const id of tabStates.keys()) if (id !== state.activeTab) tabStates.set(id, tabStates.get(id).update({ effects: completionComp.reconfigure(comp) }).state);
+}
 
 function makeState(doc) {
   return EditorState.create({
@@ -395,9 +407,9 @@ function makeState(doc) {
       closeBrackets(),
       highlightSelectionMatches(),
       autocompletion(),
-      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-      completionComp.of(sql({ dialect: MSSQL, upperCaseKeywords: true, schema: schemaForCompletion })),
-      themeComp.of(document.documentElement.classList.contains('dark') ? oneDark : []),
+      syntaxHighlighting(sqlHighlight),
+      editorTheme,
+      completionComp.of(sqlLang()),
       placeholder('-- SQL kodini shu yerga yozing.\n-- F5 yoki Ctrl+Enter — bajarish (belgilangan qism yoki hammasi)'),
       Prec.highest(keymap.of([
         { key: 'F5', run: () => { runSql(); return true; } },
@@ -534,7 +546,7 @@ async function runSql() {
     if (t && r.database) { t.db = r.database; saveTabs(); }
     if (/\b(create|drop|alter)\s+(database|table|view|proc|procedure|function)\b|\brestore\b/i.test(script)) {
       await refreshDatabases();
-      if (!$('#objects').classList.contains('hidden')) loadObjects();
+      loadObjects();
     }
     if (r.database) {
       if (!state.databases.includes(r.database)) await refreshDatabases();
@@ -612,6 +624,10 @@ function renderResults(r, lineOffset) {
       el.onclick = () => gotoLine(line);
     }
     msg.append(el);
+    if (m.kind === 'error') {
+      const ex = explainError(m.text);
+      if (ex) msg.append(h('div', { class: 'msg-explain' }, h('b', {}, 'Tushuntirish: '), ex));
+    }
   });
   $('#msgCount').textContent = (r.messages || []).length;
 
@@ -662,7 +678,7 @@ async function setDatabase(db) {
     if (t) { t.db = db; saveTabs(); }
     if (state.databases.includes(db)) $('#dbSelect').value = db;
     $('#sbDb').textContent = 'Baza: ' + db;
-    if (!$('#objects').classList.contains('hidden')) loadObjects();
+    loadObjects();
   } catch (e) { toast(e.message, 'err'); }
 }
 $('#dbSelect').onchange = (e) => setDatabase(e.target.value);
@@ -679,16 +695,15 @@ async function loadObjects() {
   const db = $('#dbSelect').value;
   $('#objDbName').textContent = db || 'Obyektlar';
   const tree = $('#objTree');
-  tree.innerHTML = '<div class="empty-note" style="padding:8px">Yuklanmoqda…</div>';
+  if (!db || !state.conn || !state.conn.connected) return;
+  const visible = !$('#objects').classList.contains('hidden');
+  if (visible) tree.innerHTML = '<div class="empty-note" style="padding:8px">Yuklanmoqda…</div>';
   try {
     const o = await call('listObjects', { database: db });
+    // Avtoto'ldirish uchun sxema (panel yopiq bo'lsa ham)
+    updateCompletion(o.tables);
+    if (!visible) return;
     tree.innerHTML = '';
-    // Avtoto'ldirish uchun sxema
-    schemaForCompletion = {};
-    o.tables.forEach((t) => { schemaForCompletion[t.name] = t.columns.map((c) => c.name); });
-    const comp = sql({ dialect: MSSQL, upperCaseKeywords: true, schema: schemaForCompletion });
-    editor.dispatch({ effects: completionComp.reconfigure(comp) });
-    for (const id of tabStates.keys()) if (id !== state.activeTab) tabStates.set(id, tabStates.get(id).update({ effects: completionComp.reconfigure(comp) }).state);
 
     const group = (title, items, render) => {
       const g = h('div', { class: 'obj-group' }, h('div', { class: 'og-head' }, `${title} (${items.length})`));
@@ -803,11 +818,43 @@ $('#fmtHint').onclick = () => {
 on('status', (s) => { if (s && s.text) toast(s.text, s.kind || ''); });
 
 // ---------------- Ishga tushirish ----------------
-applyTheme(store.get('dark', false));
+applySettings();
 setView(store.get('view', 'split'));
+
+// ---------------- Sahifalar, sozlamalar, yangilanish ----------------
+$$('.nav-link').forEach((b) => (b.onclick = () => {
+  if (document.body.classList.contains('view-sql')) setView('split');
+  openPage(b.dataset.page, { course: state.course, onBack: () => {} });
+}));
+$('#settingsBtn').onclick = () => openSettings({ whatsNew: showWhatsNew, connection: showConnDialog });
+
+const CHANGELOG = [
+  { v: '1.1.0', notes: `- Yangi nom: Data Maxmudov — SQL
+- 6 ta mavzu (Yorug', Tun, Kitob, Okean, Grafit, Yuqori kontrast) va Tizim rejimi
+- Sozlamalar: shrift turi va o'lchami, interfeys masshtabi (Ctrl + g'ildirak)
+- SQL xatolari ostida o'zbekcha tushuntirish
+- Avtoto'ldirish: baza, jadval va ustun nomlari yozish paytida chiqadi
+- "Kurs haqida", "Muallif haqida", "Boshqa kurslar va loyihalar" sahifalari
+- Saytga qo'shilgan yangi darslar "Yangi" belgisi bilan ko'rinadi
+- Dastur ichidan yangilash
+- Oyna endi ekrandan chiqib ketmaydi` },
+];
+function showWhatsNew() {
+  const box = h('div');
+  CHANGELOG.forEach((c) => box.append(h('h3', { style: 'margin:4px 0 6px' }, 'Versiya ' + c.v), notesEl(c.notes)));
+  modal('Nima yangi', box);
+}
+call('appInfo').then((info) => {
+  const last = store.get('lastVersion', null);
+  if (last && last !== info.version) setTimeout(showWhatsNew, 1200);
+  store.set('lastVersion', info.version);
+}).catch(() => {});
+if (settings.autoUpdate && Date.now() - store.get('lastUpdateCheck', 0) > 20 * 3600 * 1000) {
+  setTimeout(() => checkUpdate(true), 4000);
+}
 setSidebar(store.get('sidebar', true));
 initEditor();
 if (store.get('objOpen', false)) $('#objects').classList.remove('hidden');
 loadCourse(false);
-checkConnection().then(() => { if (store.get('objOpen', false)) loadObjects(); });
+checkConnection().then(() => loadObjects());
 if (!isHost) console.info('Mock rejim: C# host yo\'q');

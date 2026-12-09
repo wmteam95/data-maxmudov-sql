@@ -74,7 +74,7 @@ async function mock(cmd, args) {
       const use = s.match(/use\s+\[?(\w+)\]?/);
       if (use) mockDb = use[1];
       const rows = [[1, 'Maria', 'Germany', 350], [2, ' John', 'USA', 900], [3, 'Georg', 'UK', 750], [4, 'Martin', 'Germany', 500], [5, 'Peter', 'USA', null]];
-      if (s.includes('xato')) {
+      if (/\bfrom\s+xato|xato_jadval/.test(s)) {
         const top = [[' John', 'USA', 900], ['Georg', 'UK', 750]];
         return {
           database: mockDb, elapsedMs: 12,
@@ -109,7 +109,23 @@ async function mock(cmd, args) {
       await sleep(1000);
       return { installed: true };
     case 'appInfo':
-      return { version: '0.0.0-dev', dataDir: '(mock)' };
+      return { version: '1.1.0', dataDir: '(mock)' };
+    case 'getSite': {
+      const [site, img] = await Promise.all([fetch('site-snapshot.json').then((r) => r.json()), fetch('images.json').then((r) => r.json()).catch(() => ({}))]);
+      const fix = (u) => img[u] || u;
+      site.courses.forEach((c) => { c.coverImage = fix(c.coverImage); });
+      site.portfolio.forEach((p) => { p.imageUrl = fix(p.imageUrl); });
+      if (img.__author__) site.settings.aboutPhoto = img.__author__;
+      return site;
+    }
+    case 'checkUpdate':
+      await sleep(600);
+      return { current: '1.1.0', latest: '1.1.0', hasUpdate: false };
+    case 'installUpdate':
+      throw new Error('Namuna rejimida yangilab bo\'lmaydi');
+    case 'setZoom':
+      document.documentElement.style.zoom = args.factor === 1 ? '' : String(args.factor);
+      return true;
     default:
       throw new Error('Mock: noma\'lum buyruq ' + cmd);
   }
