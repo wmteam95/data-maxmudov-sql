@@ -17,7 +17,68 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _bridge = new Bridge(this);
+        RestorePlacement();
+        Closing += (_, _) => SavePlacement();
         Loaded += async (_, _) => await InitAsync();
+    }
+
+    private double _zoom = 1.0;
+    public void SetZoom(double f)
+    {
+        _zoom = f;
+        if (Web.CoreWebView2 != null) Web.ZoomFactor = f;
+    }
+
+    // ---------------- Oyna o'lchami va joyi ----------------
+    // Birinchi ochilishda to'liq ekran; keyin foydalanuvchi qoldirgan holat.
+    // Saqlangan joy ekrandan chiqib ketsa (masalan monitor o'zgargan) — yana to'liq ekran.
+    private void RestorePlacement()
+    {
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        var work = SystemParameters.WorkArea;
+        var saved = Settings.Get("window");
+        double l = 0, t = 0, w = 0, h = 0;
+        bool max = true;
+        if (saved != null)
+        {
+            var p = saved.Split(';');
+            if (p.Length == 5 &&
+                double.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out l) &&
+                double.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out t) &&
+                double.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w) &&
+                double.TryParse(p[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h))
+            {
+                max = p[4] == "1";
+            }
+            else saved = null;
+        }
+        var vs = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        if (saved != null && w >= MinWidth && h >= MinHeight && vs.Contains(new Rect(l, t, w, h)))
+        {
+            Left = l; Top = t; Width = w; Height = h;
+        }
+        else
+        {
+            // Ekranning ishchi maydoniga sig'adigan o'lcham (masshtab 125–150% bo'lsa ham)
+            Width = Math.Min(1440, work.Width - 40);
+            Height = Math.Min(900, work.Height - 40);
+            Left = work.Left + (work.Width - Width) / 2;
+            Top = work.Top + (work.Height - Height) / 2;
+        }
+        if (max || saved == null) WindowState = WindowState.Maximized;
+    }
+
+    private void SavePlacement()
+    {
+        try
+        {
+            var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            Settings.Set("window", string.Join(';', r.Left.ToString(ci), r.Top.ToString(ci), r.Width.ToString(ci), r.Height.ToString(ci),
+                WindowState == WindowState.Maximized ? "1" : "0"));
+        }
+        catch { /* */ }
     }
 
     private async Task InitAsync()
@@ -31,7 +92,7 @@ public partial class MainWindow : Window
         {
             var res = MessageBox.Show(
                 "Dastur ishlashi uchun Microsoft Edge WebView2 Runtime kerak.\n\nHozir yuklab olish sahifasini ochaymi?",
-                "SQL kursi", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                "DM SQL", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (res == MessageBoxResult.Yes)
                 Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/") { UseShellExecute = true });
             Close();
@@ -65,7 +126,11 @@ public partial class MainWindow : Window
                 OpenExternal(e.Uri);
             }
         };
-        core.NavigationCompleted += (_, _) => LoadingText.Visibility = Visibility.Collapsed;
+        core.NavigationCompleted += (_, _) =>
+        {
+            LoadingText.Visibility = Visibility.Collapsed;
+            if (Math.Abs(_zoom - 1.0) > 0.001) Web.ZoomFactor = _zoom;
+        };
 
         core.Navigate($"https://{AppHost}/index.html");
     }

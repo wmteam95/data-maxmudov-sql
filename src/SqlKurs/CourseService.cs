@@ -20,7 +20,7 @@ public sealed class CourseService
     private static HttpClient CreateClient()
     {
         var c = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("SqlKurs/1.0 (+https://umaxmudov.uz)");
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("DMSQL/" + UpdateService.CurrentVersion + " (+https://umaxmudov.uz)");
         return c;
     }
 
@@ -93,6 +93,43 @@ public sealed class CourseService
         });
         await Task.WhenAll(tasks);
         return data;
+    }
+
+    private static readonly string SiteCacheFile = Path.Combine(Paths.Cache, "site.json");
+
+    /// <summary>Muallif, loyihalar va kurslar ro'yxati (sahifalar uchun).</summary>
+    public async Task<JsonNode> GetSiteAsync()
+    {
+        if (File.Exists(SiteCacheFile) && DateTime.Now - File.GetLastWriteTime(SiteCacheFile) < TimeSpan.FromHours(6))
+        {
+            var cached = TryRead(SiteCacheFile);
+            if (cached != null) return cached;
+        }
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            async Task<JsonNode?> Get(string path) =>
+                JsonNode.Parse(await Http.GetStringAsync(BaseUrl + path, cts.Token))?["data"];
+            var settingsT = Get("/api/settings");
+            var portfolioT = Get("/api/portfolio");
+            var coursesT = Get("/api/courses?limit=50");
+            await Task.WhenAll(settingsT, portfolioT, coursesT);
+            var site = new JsonObject
+            {
+                ["settings"] = settingsT.Result?.DeepClone(),
+                ["portfolio"] = portfolioT.Result?.DeepClone() ?? new JsonArray(),
+                ["courses"] = coursesT.Result?["items"]?.DeepClone() ?? new JsonArray(),
+            };
+            await File.WriteAllTextAsync(SiteCacheFile, site.ToJsonString());
+            return site;
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Site fetch failed: " + ex.Message);
+            return TryRead(SiteCacheFile)
+                ?? TryRead(Path.Combine(Paths.WwwRoot, "site-snapshot.json"))
+                ?? throw new Exception("Internet yo'q va saqlangan nusxa topilmadi.");
+        }
     }
 
     /// <summary>Faqat umaxmudov.uz dagi fayllarga ruxsat.</summary>

@@ -1,12 +1,12 @@
-# SQL kursi — Windows dasturi
+# DM SQL — Data Maxmudov
 
 [uMaxmudov.uz/kurslar/sql](https://umaxmudov.uz/kurslar/sql) kursi uchun **bepul** Windows dasturi. Unda videodarslar, dars matnlari va fayllar bor, ichida esa **SQL Server muhiti** ham mavjud: SQL'ni o'rganish uchun boshqa hech narsa o'rnatish shart emas.
 
 ## ⬇️ Yuklab olish
 
-1. **[Releases](https://github.com/wmteam95/data-maxmudov-sql/releases/latest)** sahifasidan `SqlKurs-Setup-X.Y.Z.exe` faylini yuklab oling.
+1. **[Releases](https://github.com/wmteam95/data-maxmudov-sql/releases/latest)** sahifasidan `DMSQL-Setup-X.Y.Z.exe` faylini yuklab oling.
 2. Faylni ishga tushiring. Windows administrator ruxsatini so'raydi, chunki SQL Server LocalDB ham o'rnatiladi.
-3. Ish stolidagi **SQL kursi** belgisini oching.
+3. Ish stolidagi **DM SQL** belgisini oching.
 
 > Windows "SmartScreen" ogohlantirish chiqarsa: **More info → Run anyway** ni bosing (dastur hozircha raqamli imzolanmagan).
 
@@ -39,7 +39,7 @@ installer/          Inno Setup skripti
 
 ## Yangi versiya chiqarish
 
-`version.txt` faylidagi versiyani o'zgartiring (masalan `1.0.1`) va push qiling. GitHub Actions installerni yig'adi va **Releases** bo'limiga `SqlKurs-Setup-1.0.1.exe` faylini joylaydi. Versiyada `-` bo'lsa (`1.1.0-beta.1`), u pre-release sifatida chiqadi. Oddiy push qilinganda ham installer yig'iladi va Actions → Artifacts bo'limida paydo bo'ladi.
+`version.txt` faylidagi versiyani o'zgartiring (masalan `1.0.1`) va push qiling. GitHub Actions installerni yig'adi va **Releases** bo'limiga `DMSQL-Setup-1.0.1.exe` faylini joylaydi. Versiyada `-` bo'lsa (`1.1.0-beta.1`), u pre-release sifatida chiqadi. Oddiy push qilinganda ham installer yig'iladi va Actions → Artifacts bo'limida paydo bo'ladi.
 
 ## Lokal ishlab chiqish
 

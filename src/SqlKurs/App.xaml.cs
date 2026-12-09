@@ -15,7 +15,7 @@ public partial class App : Application
     {
         Log.Write("Unhandled: " + e.Exception);
         MessageBox.Show("Kutilmagan xato yuz berdi:\n\n" + e.Exception.Message,
-            "SQL kursi", MessageBoxButton.OK, MessageBoxImage.Error);
+            "DM SQL", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

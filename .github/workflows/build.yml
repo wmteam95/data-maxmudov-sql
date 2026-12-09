@@ -68,7 +68,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SqlKurs-Setup-${{ steps.ver.outputs.version }}
+          name: DMSQL-Setup-${{ steps.ver.outputs.version }}
           path: out/*.exe
 
       - name: GitHub Release
@@ -78,13 +78,6 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
           files: out/*.exe
-          name: SQL kursi ${{ steps.ver.outputs.version }}
+          name: DM SQL ${{ steps.ver.outputs.version }}
           prerelease: ${{ contains(steps.ver.outputs.version, '-') }}
-          body: |
-            **SQL kursi (uMaxmudov.uz)** — Windows uchun o'rnatuvchi.
-
-            1. `SqlKurs-Setup-${{ steps.ver.outputs.version }}.exe` ni yuklab oling.
-            2. Ishga tushiring (administrator ruxsati so'raladi — SQL Server LocalDB o'rnatiladi).
-            3. Ish stolidagi **SQL kursi** belgisini oching.
-
-            Talablar: Windows 10/11 (64-bit), internet (videodarslar uchun).
+          body_path: RELEASE_NOTES.md

@@ -26,7 +26,24 @@ public sealed class Bridge
         switch (cmd)
         {
             case "appInfo":
-                return new { version = typeof(Bridge).Assembly.GetName().Version?.ToString(3), dataDir = Paths.Data };
+                return new { version = UpdateService.CurrentVersion, dataDir = Paths.Data };
+
+            case "getSite":
+                return await _course.GetSiteAsync();
+
+            case "checkUpdate":
+                return await UpdateService.CheckAsync();
+
+            case "installUpdate":
+                await UpdateService.InstallAsync(S("url"), S("version"));
+                return true;
+
+            case "setZoom":
+            {
+                var f = a?["factor"] is JsonValue zv && zv.TryGetValue<double>(out var d) ? d : 1.0;
+                ((MainWindow)_owner).SetZoom(Math.Clamp(f, 0.5, 2.0));
+                return true;
+            }
 
             case "getCourse":
             {

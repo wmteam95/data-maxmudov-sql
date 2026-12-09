@@ -6,12 +6,12 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>SqlKurs</AssemblyName>
+    <AssemblyName>DMSQL</AssemblyName>
     <RootNamespace>SqlKurs</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Product>SQL kursi — uMaxmudov.uz</Product>
-    <Company>uMaxmudov.uz</Company>
-    <Version>1.0.0</Version>
+    <Product>DM SQL — Data Maxmudov</Product>
+    <Company>Data Maxmudov (umaxmudov.uz)</Company>
+    <Version>1.1.0</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
