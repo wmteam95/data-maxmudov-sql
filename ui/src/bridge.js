@@ -115,7 +115,7 @@ async function mock(cmd, args) {
       const fix = (u) => img[u] || u;
       site.courses.forEach((c) => { c.coverImage = fix(c.coverImage); });
       site.portfolio.forEach((p) => { p.imageUrl = fix(p.imageUrl); });
-      if (img.__author__) site.settings.aboutPhoto = img.__author__;
+      site.settings.aboutPhoto = fix(site.settings.aboutPhoto);
       return site;
     }
     case 'checkUpdate':

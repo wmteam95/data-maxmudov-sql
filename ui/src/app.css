@@ -148,7 +148,8 @@ kbd {
 .icon-btn:hover, .conn-pill:hover { border-color: var(--line-2); }
 
 /* ---------- Layout ---------- */
-.main { flex: 1; display: flex; min-height: 0; }
+.body-row { flex: 1; display: flex; min-height: 0; }
+.main { flex: 1; display: flex; min-height: 0; min-width: 0; }
 .sidebar {
   width: var(--sidebar-w); flex: none;
   display: flex; flex-direction: column;
@@ -543,3 +544,54 @@ body.no-sidebar .sidebar { display: none; }
 }
 
 .set-row.wide-left { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* ============ Navigatsiya: A = yuqori tablar, B = chap panel ============ */
+.main-tabs { display: flex; gap: 2px; height: 100%; align-items: stretch; margin-left: 8px; }
+.main-tabs button {
+  display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 0 12px;
+  color: var(--muted); font-size: 14px; border-bottom: 2px solid transparent; border-top: 2px solid transparent; white-space: nowrap;
+}
+.main-tabs button svg, .rail svg, #settingsBtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.main-tabs button:hover { color: var(--text); }
+.main-tabs button.active { color: var(--accent-2); border-bottom-color: var(--accent); font-weight: 600; }
+#settingsBtn { display: grid; place-items: center; }
+
+.rail { display: none; width: 76px; flex: none; flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 6px; background: var(--panel); border-right: 1px solid var(--line); }
+.rail button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none;
+  padding: 9px 2px 8px; border-radius: 10px; font-size: 11px; color: var(--muted); line-height: 1.15; text-align: center;
+}
+.rail button svg { width: 22px; height: 22px; }
+.rail button:hover { background: var(--panel-2); color: var(--text); }
+.rail button.active { background: var(--accent-soft); color: var(--accent-2); font-weight: 600; }
+.rail .spacer { flex: 1; }
+
+body[data-layout="rail"] .rail { display: flex; }
+body[data-layout="rail"] .main-tabs, body[data-layout="rail"] #settingsBtn { display: none; }
+body[data-layout="rail"] .menu-btn { display: none; }
+
+.page-view { flex: 1; overflow-y: auto; padding: 28px 32px 60px; min-width: 0; }
+.page-view .page { max-width: 1040px; }
+body.on-page .main { display: none; }
+body.on-page .view-switch { visibility: hidden; }
+
+/* Sozlamalar: chapda menyu, o'ngda bo'lim */
+.set-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 460px; }
+.set-menu { border-right: 1px solid var(--line); padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--panel-2); }
+.set-menu button { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--text); }
+.set-menu button:hover { background: var(--panel); }
+.set-menu button.on { background: var(--accent-soft); color: var(--accent-2); font-weight: 600; }
+.set-menu button .i { width: 18px; text-align: center; opacity: .8; }
+.set-pane { padding: 18px 22px 24px; overflow: auto; max-height: 70vh; }
+.set-pane h2 { font-size: 18px; margin: 0 0 4px; }
+.set-pane .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+.modal-card.wide .modal-body { padding: 0; }
+.set-row.col { grid-template-columns: 1fr; gap: 8px; }
+
+/* Prototip: variant almashtirgich (faqat brauzerdagi namunada) */
+.proto-switch {
+  position: fixed; right: 14px; bottom: 38px; z-index: 40; display: flex; align-items: center; gap: 8px;
+  background: var(--text); color: var(--bg); padding: 6px 8px 6px 12px; border-radius: 999px; font-size: 12px; box-shadow: var(--shadow);
+}
+.proto-switch button { border: 0; border-radius: 999px; padding: 4px 10px; background: transparent; color: inherit; font-size: 12px; }
+.proto-switch button.on { background: var(--accent); color: var(--on-accent); }

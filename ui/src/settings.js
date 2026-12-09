@@ -145,68 +145,99 @@ function notesEl(md) {
 }
 export { notesEl };
 
-// ---------------- Sozlamalar oynasi ----------------
+// ---------------- Sozlamalar oynasi: chapda menyu, o'ngda bo'lim ----------------
+const SECTIONS = [
+  { id: 'look', icon: '◐', name: "Ko'rinish", sub: "Dastur ranglari. Tanlov darhol qo'llanadi." },
+  { id: 'font', icon: 'Aa', name: "Shrift va o'lcham", sub: "Dars matni va SQL editor uchun alohida sozlanadi." },
+  { id: 'update', icon: '↻', name: 'Yangilanishlar', sub: "Dasturning yangi versiyasini tekshirish va o'rnatish." },
+  { id: 'conn', icon: '⛁', name: 'SQL Server', sub: 'Dastur qaysi SQL Server bilan ishlayotgani.' },
+  { id: 'about', icon: 'ⓘ', name: 'Dastur haqida', sub: '' },
+];
+let lastSection = 'look';
+
 export async function openSettings(extra = {}) {
-  const body = h('div');
-
-  // Mavzu
-  const grid = h('div', { class: 'theme-grid' });
-  THEMES.forEach((t) => {
-    const card = h('button', { class: 'theme-card' + (settings.theme === t.id ? ' active' : '') },
-      preview(t.id),
-      h('div', { class: 'tc-name' }, t.name, h('small', {}, t.note)));
-    card.onclick = () => {
-      set('theme', t.id);
-      [...grid.children].forEach((c) => c.classList.toggle('active', c === card));
-    };
-    grid.append(card);
-  });
-  body.append(h('div', { class: 'set-sec' }, h('h3', {}, 'Mavzu'), grid));
-
-  // Shrift va o'lcham
-  const fp = h('div', { class: 'font-preview' }, 'Dars matni shunday ko\'rinadi. ', h('code', {}, 'SELECT * FROM customers;'));
-  body.append(h('div', { class: 'set-sec' }, h('h3', {}, 'Shrift va o\'lcham'),
-    h('div', { class: 'set-row' }, h('label', {}, 'Interfeys masshtabi'),
-      h('div', { class: 'ctl' }, seg(SCALES, settings.scale, (v) => set('scale', v), (v) => Math.round(v * 100) + '%'),
-        h('span', { class: 'upd-status' }, 'yoki Ctrl + g\'ildirak'))),
-    h('div', { class: 'set-row' }, h('label', {}, 'Dars matni shrifti'),
-      h('div', { class: 'ctl' }, select(LESSON_FONTS, settings.lessonFont, (v) => set('lessonFont', v)),
-        seg([14, 15, 16, 18, 20], settings.lessonSize, (v) => set('lessonSize', v), (v) => v + 'px'))),
-    h('div', { class: 'set-row' }, h('label', {}, 'SQL editor shrifti'),
-      h('div', { class: 'ctl' }, select(EDITOR_FONTS, settings.editorFont, (v) => set('editorFont', v)),
-        seg([12, 13, 14, 16, 18, 20], settings.editorSize, (v) => set('editorSize', v), (v) => v + 'px'))),
-    fp));
-
-  // Dastur haqida va yangilanish
   let info = { version: '—' };
   try { info = await call('appInfo'); } catch { /* */ }
-  const status = h('span', { class: 'upd-status' }, '');
-  const chk = h('button', { class: 'btn small' }, 'Yangilanishni tekshirish');
-  chk.onclick = async () => {
-    chk.disabled = true;
-    status.className = 'upd-status';
-    status.textContent = 'Tekshirilmoqda…';
-    const r = await checkUpdate(true);
-    chk.disabled = false;
-    if (!r) { status.textContent = 'Internetga ulanib bo\'lmadi'; return; }
-    if (r.hasUpdate) { status.className = 'upd-status new'; status.textContent = `Yangi versiya bor: ${r.latest}`; }
-    else { status.className = 'upd-status ok'; status.textContent = '✓ Eng so\'nggi versiya o\'rnatilgan'; }
+  const menu = h('nav', { class: 'set-menu' });
+  const pane = h('div', { class: 'set-pane' });
+  const show = (id) => {
+    lastSection = id;
+    [...menu.children].forEach((b) => b.classList.toggle('on', b.dataset.id === id));
+    const sec = SECTIONS.find((x) => x.id === id);
+    pane.innerHTML = '';
+    pane.append(h('h2', {}, sec.name), sec.sub ? h('p', { class: 'sub' }, sec.sub) : null, RENDER[id](info, extra));
+    pane.scrollTop = 0;
   };
-  const auto = h('input', { type: 'checkbox' });
-  auto.checked = settings.autoUpdate;
-  auto.onchange = () => set('autoUpdate', auto.checked);
-  body.append(h('div', { class: 'set-sec' }, h('h3', {}, 'Dastur haqida'),
-    h('div', { class: 'set-row wide-left' },
-      h('div', { class: 'about-app' }, h('span', { class: 'brand-mark dm' }, 'DM'),
-        h('div', {}, h('strong', {}, 'Data Maxmudov — SQL'), h('div', { class: 'upd-status' }, 'Versiya ' + info.version))),
-      h('div', { class: 'ctl' }, chk, status)),
-    h('div', { class: 'set-row' }, h('label', {}, 'Avtomatik tekshirish'),
-      h('label', { class: 'ctl', style: 'font-size:13px' }, auto, 'Dastur ochilganda yangi versiyani tekshirish (kuniga 1 marta)')),
-    h('div', { class: 'set-row' }, h('label', {}, 'Boshqa'),
-      h('div', { class: 'ctl' },
-        h('button', { class: 'btn small ghost', onclick: () => extra.whatsNew && extra.whatsNew() }, 'Nima yangi'),
-        h('button', { class: 'btn small ghost', onclick: () => extra.connection && extra.connection() }, 'SQL Server ulanishi'),
-        h('button', { class: 'btn small ghost', onclick: () => call('openExternal', { url: 'https://github.com/wmteam95/data-maxmudov-sql' }) }, 'Manba kodi (GitHub)')))));
-
-  modal('Sozlamalar', body, true);
+  SECTIONS.forEach((sec) => {
+    const b = h('button', { 'data-id': sec.id }, h('span', { class: 'i' }, sec.icon), sec.name);
+    b.onclick = () => show(sec.id);
+    menu.append(b);
+  });
+  show(extra.section || lastSection);
+  modal('Sozlamalar', h('div', { class: 'set-layout' }, menu, pane), true);
 }
+
+const RENDER = {
+  look() {
+    const grid = h('div', { class: 'theme-grid' });
+    THEMES.forEach((t) => {
+      const card = h('button', { class: 'theme-card' + (settings.theme === t.id ? ' active' : '') },
+        preview(t.id), h('div', { class: 'tc-name' }, t.name, h('small', {}, t.note)));
+      card.onclick = () => { set('theme', t.id); [...grid.children].forEach((c) => c.classList.toggle('active', c === card)); };
+      grid.append(card);
+    });
+    return grid;
+  },
+  font() {
+    return h('div', {},
+      h('div', { class: 'set-row' }, h('label', {}, 'Interfeys masshtabi'),
+        h('div', { class: 'ctl' }, seg(SCALES, settings.scale, (v) => set('scale', v), (v) => Math.round(v * 100) + '%'),
+          h('span', { class: 'upd-status' }, "yoki Ctrl + sichqoncha g'ildiragi"))),
+      h('div', { class: 'set-row' }, h('label', {}, 'Dars matni'),
+        h('div', { class: 'ctl' }, select(LESSON_FONTS, settings.lessonFont, (v) => set('lessonFont', v)),
+          seg([14, 15, 16, 18, 20], settings.lessonSize, (v) => set('lessonSize', v), (v) => v + 'px'))),
+      h('div', { class: 'set-row' }, h('label', {}, 'SQL editor'),
+        h('div', { class: 'ctl' }, select(EDITOR_FONTS, settings.editorFont, (v) => set('editorFont', v)),
+          seg([12, 13, 14, 16, 18, 20], settings.editorSize, (v) => set('editorSize', v), (v) => v + 'px'))),
+      h('div', { class: 'font-preview' }, "Dars matni shunday ko'rinadi. ", h('code', {}, 'SELECT * FROM customers;')));
+  },
+  update(info) {
+    const status = h('span', { class: 'upd-status' }, '');
+    const chk = h('button', { class: 'btn primary' }, 'Yangilanishni tekshirish');
+    chk.onclick = async () => {
+      chk.disabled = true;
+      status.className = 'upd-status';
+      status.textContent = 'Tekshirilmoqda…';
+      const r = await checkUpdate(true);
+      chk.disabled = false;
+      if (!r) { status.textContent = "Internetga ulanib bo'lmadi"; return; }
+      if (r.hasUpdate) { status.className = 'upd-status new'; status.textContent = `Yangi versiya bor: ${r.latest} — yuqoridagi "Yangilash" tugmasini bosing`; }
+      else { status.className = 'upd-status ok'; status.textContent = "✓ Eng so'nggi versiya o'rnatilgan"; }
+    };
+    const auto = h('input', { type: 'checkbox' });
+    auto.checked = settings.autoUpdate;
+    auto.onchange = () => set('autoUpdate', auto.checked);
+    const last = store.get('lastUpdateCheck', 0);
+    return h('div', {},
+      h('div', { class: 'set-row' }, h('label', {}, "O'rnatilgan versiya"), h('div', { class: 'ctl' }, h('strong', {}, info.version))),
+      h('div', { class: 'set-row col' }, h('div', { class: 'ctl' }, chk, status),
+        last ? h('div', { class: 'upd-status' }, 'Oxirgi tekshiruv: ' + new Date(last).toLocaleString()) : null),
+      h('div', { class: 'set-row' }, h('label', {}, 'Avtomatik'),
+        h('label', { class: 'ctl', style: 'font-size:13px' }, auto, 'Dastur ochilganda tekshirish (kuniga 1 marta)')));
+  },
+  conn(info, extra) {
+    return h('div', {},
+      h('p', { style: 'margin:0 0 12px' }, "Dastur ichidagi LocalDB yoki kompyuterdagi SQL Server Express'ga ulanish mumkin."),
+      h('button', { class: 'btn', onclick: () => extra.connection && extra.connection() }, 'Ulanish oynasini ochish'));
+  },
+  about(info, extra) {
+    return h('div', {},
+      h('div', { class: 'about-app', style: 'margin-bottom:16px' }, h('span', { class: 'brand-mark dm' }, 'DM'),
+        h('div', {}, h('strong', { style: 'font-size:17px' }, 'DM SQL'), h('div', { class: 'upd-status' }, `Data Maxmudov · versiya ${info.version}`))),
+      h('p', { style: 'margin:0 0 14px; line-height:1.6' }, "SQL kursi uchun bepul dastur: videodarslar, dars fayllari va tayyor SQL Server muhiti bitta oynada."),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn small', onclick: () => extra.whatsNew && extra.whatsNew() }, 'Nima yangi'),
+        h('button', { class: 'btn small', onclick: () => call('openExternal', { url: 'https://umaxmudov.uz/kurslar/sql' }) }, 'Kurs sayti ↗'),
+        h('button', { class: 'btn small', onclick: () => call('openExternal', { url: 'https://github.com/wmteam95/data-maxmudov-sql' }) }, 'Manba kodi (GitHub) ↗')));
+  },
+};

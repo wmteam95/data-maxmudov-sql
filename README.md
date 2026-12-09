@@ -4,7 +4,7 @@
 
 ## ⬇️ Yuklab olish
 
-1. **[Releases](https://github.com/wmteam95/sql-kurs/releases/latest)** sahifasidan `SqlKurs-Setup-X.Y.Z.exe` faylini yuklab oling.
+1. **[Releases](https://github.com/wmteam95/data-maxmudov-sql/releases/latest)** sahifasidan `SqlKurs-Setup-X.Y.Z.exe` faylini yuklab oling.
 2. Faylni ishga tushiring. Windows administrator ruxsatini so'raydi, chunki SQL Server LocalDB ham o'rnatiladi.
 3. Ish stolidagi **SQL kursi** belgisini oching.
 

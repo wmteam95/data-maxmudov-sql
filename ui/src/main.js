@@ -63,6 +63,7 @@ const sqlHighlight = HighlightStyle.define([
 
 // ---------------- Ko'rinish (dars / ikkalasi / SQL) ----------------
 function setView(v) {
+  if (isPageOpen()) closePage();
   document.body.classList.remove('view-lesson', 'view-split', 'view-sql');
   document.body.classList.add('view-' + v);
   $$('.view-switch button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
@@ -822,11 +823,26 @@ applySettings();
 setView(store.get('view', 'split'));
 
 // ---------------- Sahifalar, sozlamalar, yangilanish ----------------
-$$('.nav-link').forEach((b) => (b.onclick = () => {
-  if (document.body.classList.contains('view-sql')) setView('split');
-  openPage(b.dataset.page, { course: state.course, onBack: () => {} });
-}));
-$('#settingsBtn').onclick = () => openSettings({ whatsNew: showWhatsNew, connection: showConnDialog });
+function go(where) {
+  if (where === 'settings') { openSettings({ whatsNew: showWhatsNew, connection: showConnDialog }); return; }
+  if (where === 'lessons') { closePage(); requestAnimationFrame(() => editor && editor.requestMeasure()); return; }
+  openPage(where, { course: state.course, go, goLessons: () => go('lessons') });
+}
+$$('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
+$('#settingsBtn').onclick = () => go('settings');
+
+// Navigatsiya joylashuvi: A = yuqori tablar, B = chap panel
+function setLayout(v) { document.body.dataset.layout = v; store.set('layout', v); }
+setLayout(store.get('layout', 'tabs'));
+if (!isHost) {
+  const sw = h('div', { class: 'proto-switch' }, 'Maket:');
+  [['tabs', 'A · Yuqorida'], ['rail', 'B · Chapda']].forEach(([v, label]) => {
+    const b = h('button', { class: document.body.dataset.layout === v ? 'on' : '' }, label);
+    b.onclick = () => { setLayout(v); [...sw.querySelectorAll('button')].forEach((x) => x.classList.toggle('on', x === b)); };
+    sw.append(b);
+  });
+  document.body.append(sw);
+}
 
 const CHANGELOG = [
   { v: '1.1.0', notes: `- Yangi nom: Data Maxmudov — SQL

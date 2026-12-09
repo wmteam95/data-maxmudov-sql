@@ -28,30 +28,33 @@ function uzDate(iso) {
 
 export function isPageOpen() { return !!currentPage; }
 
+function setNav(name) {
+  $$('[data-go]').forEach((b) => b.classList.toggle('active', b.dataset.go === name));
+}
+
 export function closePage() {
   currentPage = null;
-  $('#pageScroll').classList.add('hidden');
-  $('#lessonScroll').classList.remove('hidden');
-  $$('.nav-link').forEach((b) => b.classList.remove('active'));
+  document.body.classList.remove('on-page');
+  $('#pageView').classList.add('hidden');
+  setNav('lessons');
 }
 
 export async function openPage(name, ctx) {
   currentPage = name;
-  $$('.nav-link').forEach((b) => b.classList.toggle('active', b.dataset.page === name));
-  $('#lessonScroll').classList.add('hidden');
-  const scroll = $('#pageScroll');
-  scroll.classList.remove('hidden');
-  scroll.scrollTop = 0;
+  setNav(name);
+  document.body.classList.add('on-page');
+  const view = $('#pageView');
+  view.classList.remove('hidden');
+  view.scrollTop = 0;
   const page = $('#page');
   page.innerHTML = '<div class="empty-note">Yuklanmoqda…</div>';
   try {
     const s = await getSite();
     if (currentPage !== name) return;
     page.innerHTML = '';
-    page.append(h('button', { class: 'btn ghost small page-back', onclick: () => { closePage(); ctx.onBack && ctx.onBack(); } }, '← Darsga qaytish'));
     if (name === 'course') renderCourse(page, s, ctx);
-    if (name === 'author') renderAuthor(page, s);
-    if (name === 'courses') renderCourses(page, s, ctx);
+    if (name === 'author') renderAuthor(page, s, ctx);
+    if (name === 'catalog') renderCatalog(page, s, ctx);
   } catch (e) {
     page.innerHTML = '';
     page.append(h('div', { class: 'empty-note' }, 'Ma\'lumotni yuklab bo\'lmadi: ' + e.message));
@@ -72,7 +75,7 @@ function renderCourse(page, s, ctx) {
         h('h1', {}, c.title + ' kursi'),
         h('p', { class: 'lead' }, c.description || ''),
         h('div', { class: 'btn-row' },
-          h('button', { class: 'btn primary', onclick: () => { closePage(); ctx.onBack && ctx.onBack(); } }, '▶ O\'qishni davom ettirish'),
+          h('button', { class: 'btn primary', onclick: () => ctx.goLessons() }, '▶ O\'qishni davom ettirish'),
           h('button', { class: 'btn', onclick: () => open(`${SITE}/kurslar/${c.slug}`) }, 'Saytda ochish ↗')))),
     h('div', { class: 'stats' },
       h('div', { class: 'stat' }, h('b', {}, String(lessons)), h('span', {}, 'videodars')),
@@ -87,7 +90,7 @@ function renderCourse(page, s, ctx) {
     h('div', { class: 'chips' }, ['SQL\'ni noldan boshlayotganlar', 'Data Analytics\'ga o\'tmoqchilar', 'Excel\'dan katta ma\'lumotga o\'tayotganlar', 'Talabalar va o\'qituvchilar'].map((t) => h('span', { class: 'chip' }, t))));
 }
 
-function renderAuthor(page, s) {
+function renderAuthor(page, s, ctx) {
   const a = s.settings || {};
   const links = [a.telegramUrl, a.youtubeUrl, a.linkedinUrl, a.githubUrl].filter(Boolean);
   page.append(
@@ -112,7 +115,12 @@ function renderAuthor(page, s) {
         return chip;
       })));
   }
-  page.append(h('h2', {}, 'Loyihalarim'), projectCards(s));
+  const nProj = (s.portfolio || []).length;
+  const nCourses = (s.courses || []).length;
+  page.append(h('div', { class: 'hero-card', style: 'grid-template-columns: minmax(0,1fr) auto; margin-top: 28px' },
+    h('div', {}, h('strong', {}, `${nCourses} ta videokurs va ${nProj} ta loyiha`),
+      h('p', { class: 'lead', style: 'margin-top:4px' }, 'Kompyuter savodxonligi, Office, AutoCAD, SQL — barchasi bepul.')),
+    h('button', { class: 'btn primary', onclick: () => ctx.go('catalog') }, 'Kurslar va loyihalar →')));
 }
 
 function projectCards(s) {
@@ -130,11 +138,11 @@ function projectCards(s) {
         }))))));
 }
 
-function renderCourses(page, s, ctx) {
+function renderCatalog(page, s, ctx) {
   const list = (s.courses || []).filter((c) => c.status !== 'draft');
   page.append(
     h('div', { class: 'crumb' }, 'umaxmudov.uz'),
-    h('h1', {}, 'Boshqa kurslar va loyihalar'),
+    h('h1', {}, 'Kurslar va loyihalar'),
     h('p', { class: 'lead' }, 'Barcha kurslar bepul va saytda ochiq. Kurs ustiga bossangiz, u brauzerda ochiladi.'),
     h('h2', {}, `Videokurslar (${list.length})`),
     h('div', { class: 'cards' }, list.map((c) => {

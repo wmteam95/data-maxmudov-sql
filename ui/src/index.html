@@ -15,10 +15,17 @@
     <div class="brand">
       <span class="brand-mark dm">DM</span>
       <div class="brand-text">
-        <strong>Data Maxmudov — SQL</strong>
-        <span>umaxmudov.uz</span>
+        <strong>SQL</strong>
+        <span>Data Maxmudov</span>
       </div>
     </div>
+
+    <nav class="main-tabs" aria-label="Bo'limlar">
+      <button data-go="lessons" class="active"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 12h5"/></svg><span>Darslar</span></button>
+      <button data-go="course"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Kurs haqida</span></button>
+      <button data-go="author"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Muallif</span></button>
+      <button data-go="catalog"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Kurslar va loyihalar</span></button>
+    </nav>
 
     <div class="view-switch" role="tablist" aria-label="Ko'rinish">
       <button data-view="lesson" title="Faqat dars">Dars</button>
@@ -30,11 +37,20 @@
       <button id="connPill" class="conn-pill" title="SQL Server ulanishi">
         <span class="dot"></span><span class="conn-text">Tekshirilmoqda…</span>
       </button>
-      <button id="settingsBtn" class="icon-btn" title="Sozlamalar" aria-label="Sozlamalar">⚙</button>
+      <button id="settingsBtn" class="icon-btn" title="Sozlamalar" aria-label="Sozlamalar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
   </header>
 
   <div class="update-banner hidden" id="updateBanner"></div>
+  <div class="body-row">
+  <nav class="rail" aria-label="Bo'limlar">
+    <button data-go="lessons" class="active"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 12h5"/></svg><span>Darslar</span></button>
+    <button data-go="course"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Kurs haqida</span></button>
+    <button data-go="author"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Muallif</span></button>
+    <button data-go="catalog"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Kurslar</span></button>
+    <span class="spacer"></span>
+    <button data-go="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Sozlamalar</span></button>
+  </nav>
   <div class="main">
     <aside class="sidebar" id="sidebar">
       <div class="progress-card">
@@ -47,15 +63,11 @@
       </div>
       <nav id="lessonNav" class="lesson-nav" aria-label="Darslar"></nav>
       <div class="sidebar-foot">
-        <button class="nav-link" data-page="course"><span class="ico">ⓘ</span>Kurs haqida</button>
-        <button class="nav-link" data-page="author"><span class="ico">☺</span>Muallif haqida</button>
-        <button class="nav-link" data-page="courses"><span class="ico">▦</span>Boshqa kurslar va loyihalar</button>
         <button id="refreshCourse" class="link-btn">↻ Kursni yangilash</button>
       </div>
     </aside>
 
     <section class="lesson-pane" id="lessonPane">
-      <div class="lesson-scroll hidden" id="pageScroll"><div class="page" id="page"></div></div>
       <div class="lesson-scroll" id="lessonScroll">
         <div class="lesson-head">
           <div class="crumb" id="lessonCrumb"></div>
@@ -129,6 +141,8 @@
         <span id="sbRows"></span>
       </footer>
     </section>
+  </div>
+  <section class="page-view hidden" id="pageView"><div class="page" id="page"></div></section>
   </div>
 </div>
 
