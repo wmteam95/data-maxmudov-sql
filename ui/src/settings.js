@@ -137,14 +137,35 @@ async function installUpdate(r, btn) {
   }
 }
 
+// Markdown'ning sodda qismi: sarlavha, ro'yxat, **qalin**, `kod`. Matn HTML sifatida emas, xavfsiz qo'shiladi.
+function inline(text) {
+  const out = [];
+  const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const tok = m[0];
+    out.push(tok.startsWith('**') ? h('strong', {}, tok.slice(2, -2)) : h('code', {}, tok.slice(1, -1)));
+    last = m.index + tok.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
 function notesEl(md) {
   const box = h('div', { class: 'prose', style: 'font-size:14px' });
+  let list = null;
   (md || '').split('\n').forEach((line) => {
     const t = line.trim();
-    if (!t) return;
-    if (t.startsWith('- ') || t.startsWith('* ')) box.append(h('div', {}, '• ' + t.slice(2)));
-    else if (t.startsWith('#')) box.append(h('h3', { style: 'margin:10px 0 4px' }, t.replace(/^#+\s*/, '')));
-    else box.append(h('p', {}, t));
+    if (!t) { list = null; return; }
+    if (t.startsWith('- ') || t.startsWith('* ')) {
+      if (!list) { list = h('ul', { style: 'margin:4px 0 8px; padding-left:20px' }); box.append(list); }
+      list.append(h('li', { style: 'margin:3px 0' }, inline(t.slice(2))));
+      return;
+    }
+    list = null;
+    if (t.startsWith('#')) box.append(h('h3', { style: 'margin:10px 0 4px' }, inline(t.replace(/^#+\s*/, ''))));
+    else box.append(h('p', {}, inline(t)));
   });
   return box;
 }

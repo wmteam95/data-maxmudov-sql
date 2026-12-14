@@ -1,10 +1,10 @@
-## DM SQL 1.2.0
+## DM SQL 1.2.1
 
-- **Darslar ro'yxatini yashirish** qaytdi: chap paneldagi "Darslar" tugmasini qayta bosing yoki **Ctrl+B**. Oyna ikkiga bo'linadi: dars va SQL editor
-- "Kurslar" sahifasida yangi **Dasturlar** bo'limi: muallifning boshqa bepul Windows va Android dasturlari
-- Sanalar endi kun/oy/yil ko'rinishida (14/12/2026)
-- **Installer ancha kichraydi:** 115,3 MB → ~5,5 MB. .NET Runtime va SQL LocalDB faqat kompyuterda yo'q bo'lsa, o'rnatish paytida yuklab olinadi
+- Tuzatildi: dastur ichidan "Yangilash" bosilganda "Access to the path is denied" xatosi
+- Yangilanish paytida kerakli komponentlar (.NET) yuklanayotgani endi kichik oynada ko'rinadi
+- "Nima yangi" oynasida matn endi to'g'ri ko'rinadi (qalin yozuvlar, ro'yxatlar)
+- Installer hajmi: 5,9 MB (1.2.0 bilan bir xil)
 
-**O'rnatish:** `DMSQL-Setup-1.2.0.exe` ni yuklab oling va ishga tushiring. O'rnatish paytida internet kerak (kerakli komponentlar yuklanadi). Oldingi versiya ustidan o'rnatilsa, progress va kodlaringiz saqlanadi. 1.1.0 foydalanuvchilari uchun yangilanish dastur ichida chiqadi.
+1.1.0 dan yangilanayotganlar: "Yangilash" bosilgandan keyin .NET Desktop Runtime (~55 MB) yuklanadi, bu bir necha daqiqa olishi mumkin. Dastur tugagach o'zi ochiladi.
 
-Windows SmartScreen chiqsa: **More info → Run anyway**.
+Qo'lda o'rnatish: DMSQL-Setup-1.2.1.exe ni yuklab oling va ishga tushiring. Progress va kodlaringiz saqlanadi.

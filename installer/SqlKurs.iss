@@ -163,11 +163,78 @@ begin
   end;
 end;
 
-// Jim rejimda (dastur ichidan yangilash) ham kerakli komponentlarni yuklab olish
+// ---------- Jim rejim (dastur ichidan yangilash) ----------
+// Jim rejimda wizard sahifalari ko'rinmaydi, shuning uchun yuklab olish uchun kichik oyna ochamiz,
+// aks holda foydalanuvchi hech narsa ko'rmay, dasturni qayta ochib qo'yishi mumkin.
+var
+  SilentForm: TSetupForm;
+  SilentLabel: TNewStaticText;
+  SilentBar: TNewProgressBar;
+
+function SilentProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+begin
+  if ProgressMax > 0 then
+  begin
+    SilentBar.Max := 1000;
+    SilentBar.Position := Integer(Progress * 1000 div ProgressMax);
+    SilentLabel.Caption := Format('%s — %d / %d MB', [FileName, Integer(Progress div 1048576), Integer(ProgressMax div 1048576)]);
+  end;
+  SilentForm.Refresh;
+  Result := True;
+end;
+
+function SilentDownload(const Url, FileName, Title: String): String;
+begin
+  Result := '';
+  SilentForm.Caption := 'DM SQL — yangilanmoqda';
+  SilentLabel.Caption := Title;
+  SilentBar.Position := 0;
+  SilentForm.Show;
+  SilentForm.Refresh;
+  try
+    DownloadTemporaryFile(Url, FileName, '', @SilentProgress);
+  except
+    Result := CustomMessage('DownloadFailed') + #13#10#13#10 + GetExceptionMessage;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if (NeedDotNet and not FileExists(ExpandConstant('{tmp}\windowsdesktop-runtime.exe'))) or
-     (NeedLocalDb and not FileExists(ExpandConstant('{tmp}\SqlLocalDB.msi'))) then
-    Result := DownloadAll;
+  if not WizardSilent then
+  begin
+    // Oddiy rejimda yuklab olish NextButtonClick'da bo'lgan; fayl yo'q bo'lsa, qayta urinamiz
+    if (NeedDotNet and not FileExists(ExpandConstant('{tmp}\windowsdesktop-runtime.exe'))) or
+       (NeedLocalDb and not FileExists(ExpandConstant('{tmp}\SqlLocalDB.msi'))) then
+      Result := DownloadAll;
+    exit;
+  end;
+  if not (NeedDotNet or NeedLocalDb) then exit;
+
+  SilentForm := CreateCustomForm(ScaleX(440), ScaleY(130), False, True);
+  SilentForm.BorderIcons := [];
+  SilentLabel := TNewStaticText.Create(SilentForm);
+  SilentLabel.Parent := SilentForm;
+  SilentLabel.Left := ScaleX(16);
+  SilentLabel.Top := ScaleY(18);
+  SilentLabel.Width := SilentForm.ClientWidth - ScaleX(32);
+  SilentLabel.AutoSize := False;
+  SilentBar := TNewProgressBar.Create(SilentForm);
+  SilentBar.Parent := SilentForm;
+  SilentBar.Left := ScaleX(16);
+  SilentBar.Top := ScaleY(52);
+  SilentBar.Width := SilentForm.ClientWidth - ScaleX(32);
+  SilentBar.Height := ScaleY(18);
+  try
+    if NeedDotNet and not FileExists(ExpandConstant('{tmp}\windowsdesktop-runtime.exe')) then
+      Result := SilentDownload('{#DotNetUrl}', 'windowsdesktop-runtime.exe', '.NET Desktop Runtime yuklanmoqda…');
+    if (Result = '') and NeedLocalDb and not FileExists(ExpandConstant('{tmp}\SqlLocalDB.msi')) then
+      Result := SilentDownload('{#LocalDbUrl}', 'SqlLocalDB.msi', 'SQL LocalDB yuklanmoqda…');
+  finally
+    SilentForm.Close;
+  end;
+  // Jim rejimda xatoni yashirmaymiz: foydalanuvchi nima bo'lganini bilishi kerak
+  if Result <> '' then
+    MsgBox('DM SQL yangilanmadi.' + #13#10#13#10 + Result + #13#10#13#10 +
+      'Yangi versiyani qo''lda o''rnatish: github.com/wmteam95/data-maxmudov-sql/releases', mbError, MB_OK);
 end;

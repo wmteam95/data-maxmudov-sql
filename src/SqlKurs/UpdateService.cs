@@ -71,15 +71,19 @@ public static class UpdateService
         var dir = Path.Combine(Path.GetTempPath(), "DMSQL-update");
         Directory.CreateDirectory(dir);
         var safe = string.Concat(version.Split(Path.GetInvalidFileNameChars()));
-        var file = Path.Combine(dir, $"DMSQL-Setup-{safe}.exe");
-        var tmp = file + ".part";
+        // Oldingi urinishdagi installer hali ishlayotgan yoki antivirus tekshirayotgan bo'lishi mumkin:
+        // shuning uchun har safar yangi nom bilan yuklab olamiz va hech narsani ustiga yozmaymiz.
+        foreach (var old in Directory.GetFiles(dir, "DMSQL-Setup-*"))
+        {
+            try { File.Delete(old); } catch { /* band bo'lsa qolaversin */ }
+        }
+        var file = Path.Combine(dir, $"DMSQL-Setup-{safe}-{DateTime.Now:yyyyMMddHHmmss}.exe");
         using (var resp = await CourseService.Http.GetAsync(u, HttpCompletionOption.ResponseHeadersRead))
         {
             resp.EnsureSuccessStatusCode();
-            await using var fs = File.Create(tmp);
+            await using var fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             await resp.Content.CopyToAsync(fs);
         }
-        File.Move(tmp, file, true);
         Log.Write($"Update downloaded: {file}");
 
         try
