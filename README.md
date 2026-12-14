@@ -10,7 +10,7 @@
 
 > Windows "SmartScreen" ogohlantirish chiqarsa: **More info → Run anyway** ni bosing (dastur hozircha raqamli imzolanmagan).
 
-**Talablar:** Windows 10/11 (64-bit), videodarslar uchun internet.
+**Talablar:** Windows 10/11 (64-bit), videodarslar uchun internet. O'rnatish paytida ham internet kerak: kompyuterda .NET Desktop Runtime yoki SQL Server bo'lmasa, installer ularni o'zi yuklab oladi (installer o'zi ~5 MB).
 
 ## Imkoniyatlar
 
