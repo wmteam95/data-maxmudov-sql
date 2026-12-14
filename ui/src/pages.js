@@ -34,6 +34,9 @@ function uzDate(iso) {
   return `${p(t.getUTCDate())}/${p(t.getUTCMonth() + 1)}/${t.getUTCFullYear()}`;
 }
 
+// Element.append null'ni "null" matni qilib qo'yadi — shuning uchun tozalab olamiz
+const add = (el, ...kids) => el.append(...kids.flat().filter((k) => k != null && k !== false));
+
 export function isPageOpen() { return !!currentPage; }
 
 function setNav(name) {
@@ -75,7 +78,7 @@ function renderCourse(page, s, ctx) {
   const lessons = c.sections.reduce((a, x) => a + x.lessons.length, 0);
   const minutes = c.sections.reduce((a, x) => a + x.lessons.reduce((b, l) => b + (l.duration || 0), 0), 0);
   const files = c.sections.reduce((a, x) => a + x.lessons.reduce((b, l) => b + (l.files || []).length, 0), 0);
-  page.append(
+  add(page,
     h('div', { class: 'hero-card' },
       h('img', { src: meta.coverImage || c.coverImage || '', alt: c.title }),
       h('div', {},
@@ -101,7 +104,7 @@ function renderCourse(page, s, ctx) {
 function renderAuthor(page, s, ctx) {
   const a = s.settings || {};
   const links = [a.telegramUrl, a.youtubeUrl, a.linkedinUrl, a.githubUrl].filter(Boolean);
-  page.append(
+  add(page,
     h('div', { class: 'author-head' },
       h('img', { src: a.aboutPhoto || '', alt: a.aboutName || 'Muallif' }),
       h('div', {},
@@ -116,7 +119,7 @@ function renderAuthor(page, s, ctx) {
     h('div', { class: 'bio' }, String(a.aboutBio || '').split(/\n\s*\n/).filter(Boolean).map((p) => h('p', {}, p.trim()))));
   const skills = (a.aboutSkills || []).filter((x) => x && x.title);
   if (skills.length) {
-    page.append(h('h2', {}, 'Nimalarni o\'rgataman'),
+    add(page, h('h2', {}, 'Nimalarni o\'rgataman'),
       h('div', { class: 'chips' }, skills.map((x) => {
         const chip = h(x.url ? 'button' : 'span', { class: 'chip', title: x.description || '' }, `${x.icon || ''} ${x.title}`.trim());
         if (x.url) chip.onclick = () => open(x.url);
@@ -125,7 +128,7 @@ function renderAuthor(page, s, ctx) {
   }
   const nProj = (s.portfolio || []).length;
   const nCourses = (s.courses || []).length;
-  page.append(h('div', { class: 'hero-card', style: 'grid-template-columns: minmax(0,1fr) auto; margin-top: 28px' },
+  add(page, h('div', { class: 'hero-card', style: 'grid-template-columns: minmax(0,1fr) auto; margin-top: 28px' },
     h('div', {}, h('strong', {}, `${nCourses} ta videokurs va ${nProj} ta loyiha`),
       h('p', { class: 'lead', style: 'margin-top:4px' }, 'Kompyuter savodxonligi, Office, AutoCAD, SQL — barchasi bepul.')),
     h('button', { class: 'btn primary', onclick: () => ctx.go('catalog') }, 'Kurslar va loyihalar →')));
@@ -148,7 +151,7 @@ function projectCards(s) {
 
 function renderCatalog(page, s, ctx, appList) {
   const list = (s.courses || []).filter((c) => c.status !== 'draft');
-  page.append(
+  page.append(...[
     h('div', { class: 'crumb' }, 'umaxmudov.uz'),
     h('h1', {}, 'Kurslar va loyihalar'),
     h('p', { class: 'lead' }, 'Barcha kurslar va dasturlar bepul. Tugmani bossangiz, sahifa brauzerda ochiladi.'),
@@ -173,7 +176,7 @@ function renderCatalog(page, s, ctx, appList) {
     appList.length ? h('p', { class: 'lead', style: 'margin:-4px 0 12px' }, 'Muallif tomonidan sun\'iy intellekt yordamida yaratilgan bepul dasturlar.') : null,
     appList.length ? appCards(appList) : null,
     h('h2', { id: 'cat-projects' }, 'Loyihalar'),
-    projectCards(s));
+    projectCards(s)].filter(Boolean));
 }
 
 function jump(e) {

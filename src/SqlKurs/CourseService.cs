@@ -132,6 +132,34 @@ public sealed class CourseService
         }
     }
 
+    private static readonly string AppsCacheFile = Path.Combine(Paths.Cache, "apps.json");
+
+    /// <summary>Muallifning dasturlari ro'yxati (wmteam95.github.io/apps.json).</summary>
+    public async Task<JsonNode> GetAppsAsync()
+    {
+        if (File.Exists(AppsCacheFile) && DateTime.Now - File.GetLastWriteTime(AppsCacheFile) < TimeSpan.FromHours(6))
+        {
+            var cached = TryRead(AppsCacheFile);
+            if (cached is JsonArray) return cached;
+        }
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var json = await Http.GetStringAsync("https://wmteam95.github.io/apps.json", cts.Token);
+            var node = JsonNode.Parse(json);
+            if (node is not JsonArray) throw new Exception("apps.json ro'yxat emas");
+            await File.WriteAllTextAsync(AppsCacheFile, node.ToJsonString());
+            return node;
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Apps fetch failed: " + ex.Message);
+            return TryRead(AppsCacheFile)
+                ?? TryRead(Path.Combine(Paths.WwwRoot, "apps-snapshot.json"))
+                ?? new JsonArray();
+        }
+    }
+
     /// <summary>Faqat umaxmudov.uz dagi fayllarga ruxsat.</summary>
     public static Uri ValidateSiteUrl(string url)
     {

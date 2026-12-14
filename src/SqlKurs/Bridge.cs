@@ -31,6 +31,9 @@ public sealed class Bridge
             case "getSite":
                 return await _course.GetSiteAsync();
 
+            case "getApps":
+                return await _course.GetAppsAsync();
+
             case "checkUpdate":
                 return await UpdateService.CheckAsync();
 
