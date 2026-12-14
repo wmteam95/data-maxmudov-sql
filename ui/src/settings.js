@@ -1,5 +1,5 @@
 // Sozlamalar: mavzular, shriftlar, masshtab, versiya.
-import { $, h, store, toast, modal } from './util.js';
+import { $, h, store, toast, modal, fmtDateTime } from './util.js';
 import { call, isHost } from './bridge.js';
 
 // Tashqi havola: dasturda tizim brauzerida ochiladi
@@ -247,12 +247,12 @@ const RENDER = {
           h('li', {}, 'Yangi darslar ro\'yxatda "Yangi" belgisi bilan chiqadi.'),
           h('li', {}, "Internet bo'lmasa, oxirgi saqlangan nusxa ko'rsatiladi.")),
         h('div', { class: 'ctl' }, cBtn, cStatus),
-        cAt ? h('div', { class: 'upd-status', style: 'margin-top:6px' }, 'Oxirgi yangilanish: ' + new Date(cAt).toLocaleString()) : null),
+        cAt ? h('div', { class: 'upd-status', style: 'margin-top:6px' }, 'Oxirgi yangilanish: ' + fmtDateTime(cAt)) : null),
       h('div', { class: 'set-box' },
         h('h3', {}, '🧩 Dastur', h('span', { class: 'tag' }, 'versiya ' + info.version)),
         h('p', {}, "Dasturning o'zi — oyna, SQL editor, mavzular va yangi imkoniyatlar. Yangi versiya chiqqanda dastur yuqorida xabar ko'rsatadi, \"Yangilash\" bosilsa o'zi yuklab o'rnatadi. Progress, kodlaringiz va bazalaringiz saqlanib qoladi."),
         h('div', { class: 'ctl' }, chk, status),
-        last ? h('div', { class: 'upd-status', style: 'margin-top:6px' }, 'Oxirgi tekshiruv: ' + new Date(last).toLocaleString()) : null,
+        last ? h('div', { class: 'upd-status', style: 'margin-top:6px' }, 'Oxirgi tekshiruv: ' + fmtDateTime(last)) : null,
         h('label', { class: 'ctl', style: 'font-size:13px; margin-top:10px' }, auto, 'Dastur ochilganda yangi versiyani avtomatik tekshirish (kuniga 1 marta)'),
         h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn small ghost', onclick: () => extra.whatsNew && extra.whatsNew() }, "Nima yangi — o'zgarishlar ro'yxati"))));
   },

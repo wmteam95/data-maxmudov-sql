@@ -34,3 +34,16 @@ $('#modalClose').onclick = closeModal;
 $('#modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
+
+// Sanalar har doim kun/oy/yil (dd/mm/yyyy) ko'rinishida
+const pad = (n) => String(n).padStart(2, '0');
+export function fmtDate(v) {
+  const d = new Date(v);
+  if (isNaN(d)) return '';
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+export function fmtDateTime(v) {
+  const d = new Date(v);
+  if (isNaN(d)) return '';
+  return `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

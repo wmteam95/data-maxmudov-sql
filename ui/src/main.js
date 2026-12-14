@@ -73,10 +73,23 @@ function setView(v) {
 $$('.view-switch button').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 function setSidebar(show) {
   document.body.classList.toggle('no-sidebar', !show);
+  const mb = $('#menuBtn');
+  if (mb) { mb.classList.toggle('on', !show); mb.title = show ? 'Darslar ro\'yxatini yashirish (Ctrl+B)' : 'Darslar ro\'yxatini ko\'rsatish (Ctrl+B)'; }
   store.set('sidebar', show);
   requestAnimationFrame(() => editor && editor.requestMeasure());
 }
-$('#menuBtn').onclick = () => setSidebar(document.body.classList.contains('no-sidebar'));
+function toggleSidebar() {
+  const show = document.body.classList.contains('no-sidebar');
+  setSidebar(show);
+  if (!show && !store.get('sidebarHint', false)) {
+    store.set('sidebarHint', true);
+    toast('Darslar ro\'yxati yashirildi. Qaytarish: chapdagi "Darslar" yoki Ctrl+B');
+  }
+}
+$('#menuBtn').onclick = () => { if (isPageOpen()) closePage(); toggleSidebar(); };
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && !e.shiftKey) { e.preventDefault(); if (isPageOpen()) closePage(); toggleSidebar(); }
+});
 
 // Gorizontal bo'luvchi (dars | SQL)
 (function initGutter() {
@@ -826,7 +839,13 @@ setView(store.get('view', 'split'));
 // ---------------- Sahifalar, sozlamalar, yangilanish ----------------
 function go(where) {
   if (where === 'settings') { openSettings({ whatsNew: showWhatsNew, connection: showConnDialog, refreshCourse: () => loadCourse(true) }); return; }
-  if (where === 'lessons') { closePage(); requestAnimationFrame(() => editor && editor.requestMeasure()); return; }
+  if (where === 'lessons') {
+    // Darslar ochiq turganda yana bosilsa — ro'yxatni yashirish / ko'rsatish
+    if (!isPageOpen()) { toggleSidebar(); return; }
+    closePage();
+    requestAnimationFrame(() => editor && editor.requestMeasure());
+    return;
+  }
   openPage(where, { course: state.course, go, goLessons: () => go('lessons') });
 }
 $$('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));

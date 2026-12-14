@@ -28,5 +28,5 @@ const proto = process.env.PROTOTYPE === '1';
 
 copyFileSync('src/index.html', `${out}/index.html`);
 copyFileSync('src/app.css', `${out}/app.css`);
-for (const f of ['course-snapshot.json', 'site-snapshot.json', ...(proto ? ['images.json'] : [])]) copyFileSync('public/' + f, `${out}/${f}`);
+for (const f of ['course-snapshot.json', 'site-snapshot.json', 'apps-snapshot.json', ...(proto ? ['images.json'] : [])]) copyFileSync('public/' + f, `${out}/${f}`);
 console.log('UI tayyor -> ui/dist');

@@ -1,6 +1,14 @@
 // Sahifalar: Kurs haqida, Muallif haqida, Boshqa kurslar va loyihalar.
 // Ma'lumot umaxmudov.uz API'dan olinadi (sozlamalar, portfolio, kurslar).
 import { $, $$, h, toast } from './util.js';
+
+let apps = null;
+async function getApps() {
+  if (apps) return apps;
+  try { apps = await call('getApps'); } catch { apps = []; }
+  return apps;
+}
+const THIS_APP = 'data-maxmudov-sql';
 import { call } from './bridge.js';
 
 const SITE = 'https://umaxmudov.uz';
@@ -17,13 +25,13 @@ const open = (url) => call('openExternal', { url });
 const fmtDur = (m) => (m >= 60 ? `${Math.floor(m / 60)} soat ${m % 60} daq` : `${m} daq`);
 const linkLabel = (u) => (/t\.me/.test(u) ? 'Telegram' : /youtu/.test(u) ? 'YouTube' : /linkedin/.test(u) ? 'LinkedIn' : /github/.test(u) ? 'GitHub' : 'Sayt');
 
-const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 function uzDate(iso) {
   const d = new Date(iso);
   if (isNaN(d)) return '';
   // Sayt sanani Toshkent yarim tunida saqlaydi (UTC 19:00) — mahalliy vaqtga o'tkazamiz
   const t = new Date(d.getTime() + 5 * 3600 * 1000);
-  return `${t.getUTCDate()}-${MONTHS[t.getUTCMonth()]}, ${t.getUTCFullYear()}`;
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(t.getUTCDate())}/${p(t.getUTCMonth() + 1)}/${t.getUTCFullYear()}`;
 }
 
 export function isPageOpen() { return !!currentPage; }
@@ -54,7 +62,7 @@ export async function openPage(name, ctx) {
     page.innerHTML = '';
     if (name === 'course') renderCourse(page, s, ctx);
     if (name === 'author') renderAuthor(page, s, ctx);
-    if (name === 'catalog') renderCatalog(page, s, ctx);
+    if (name === 'catalog') renderCatalog(page, s, ctx, await getApps());
   } catch (e) {
     page.innerHTML = '';
     page.append(h('div', { class: 'empty-note' }, 'Ma\'lumotni yuklab bo\'lmadi: ' + e.message));
@@ -138,13 +146,17 @@ function projectCards(s) {
         }))))));
 }
 
-function renderCatalog(page, s, ctx) {
+function renderCatalog(page, s, ctx, appList) {
   const list = (s.courses || []).filter((c) => c.status !== 'draft');
   page.append(
     h('div', { class: 'crumb' }, 'umaxmudov.uz'),
     h('h1', {}, 'Kurslar va loyihalar'),
-    h('p', { class: 'lead' }, 'Barcha kurslar bepul va saytda ochiq. Kurs ustiga bossangiz, u brauzerda ochiladi.'),
-    h('h2', {}, `Videokurslar (${list.length})`),
+    h('p', { class: 'lead' }, 'Barcha kurslar va dasturlar bepul. Tugmani bossangiz, sahifa brauzerda ochiladi.'),
+    h('div', { class: 'jump' },
+      h('a', { href: '#cat-courses', onclick: jump }, 'Videokurslar'),
+      appList.length ? h('a', { href: '#cat-apps', onclick: jump }, 'Dasturlar') : null,
+      h('a', { href: '#cat-projects', onclick: jump }, 'Loyihalar')),
+    h('h2', { id: 'cat-courses' }, `Videokurslar (${list.length})`),
     h('div', { class: 'cards' }, list.map((c) => {
       const isCur = c.slug === ctx.course.slug;
       return h('div', { class: 'card' + (isCur ? ' current' : '') },
@@ -157,8 +169,40 @@ function renderCatalog(page, s, ctx) {
             ? h('span', { class: 'chip' }, '✓ Hozir o\'qiyapsiz')
             : h('button', { class: 'btn small primary', onclick: () => open(`${SITE}/kurslar/${c.slug}`) }, 'Saytda ochish ↗'))));
     })),
-    h('h2', {}, 'Loyihalar'),
+    appList.length ? h('h2', { id: 'cat-apps' }, `Dasturlar (${appList.length})`) : null,
+    appList.length ? h('p', { class: 'lead', style: 'margin:-4px 0 12px' }, 'Muallif tomonidan sun\'iy intellekt yordamida yaratilgan bepul dasturlar.') : null,
+    appList.length ? appCards(appList) : null,
+    h('h2', { id: 'cat-projects' }, 'Loyihalar'),
     projectCards(s));
+}
+
+function jump(e) {
+  e.preventDefault();
+  const id = e.currentTarget.getAttribute('href').slice(1);
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function appCards(list) {
+  const platforms = ['Windows', 'Android'];
+  const groups = platforms.map((p) => [p, list.filter((a) => a.platform === p)]).filter(([, a]) => a.length);
+  const other = list.filter((a) => !platforms.includes(a.platform));
+  if (other.length) groups.push(['Boshqa', other]);
+  return h('div', {}, groups.map(([p, items]) => h('div', { class: 'app-group' },
+    h('div', { class: 'app-group-head' }, p, h('span', {}, String(items.length))),
+    h('div', { class: 'cards' }, items.map((a) => {
+      const isThis = a.id === THIS_APP;
+      return h('div', { class: 'card app' + (isThis ? ' current' : '') },
+        h('div', { class: 'body' },
+          h('div', { class: 'app-top' },
+            h('span', { class: 'app-badge', style: `background:${/^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : 'var(--accent)'}` }, (a.abbr || a.name || '?').slice(0, 2)),
+            h('div', {}, h('h3', {}, a.name), h('div', { class: 'meta' }, a.tagline || ''))),
+          h('p', {}, a.desc || ''),
+          a.note ? h('div', { class: 'meta' }, a.note) : null,
+          h('div', { class: 'links' }, isThis
+            ? h('span', { class: 'chip' }, '✓ Shu dastur')
+            : h('button', { class: 'btn small primary', onclick: () => open(a.url) }, 'Yuklab olish ↗'))));
+    })))));
 }
 
 export function refreshSite() { site = null; }
