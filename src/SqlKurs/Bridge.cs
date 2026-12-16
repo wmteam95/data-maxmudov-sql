@@ -17,6 +17,14 @@ public sealed class Bridge
 
     public Bridge(System.Windows.Window owner) => _owner = owner;
 
+    /// <summary>Hujjatlar\DM SQL — o'quvchining .sql fayllari uchun odatiy papka.</summary>
+    private static string SqlFilesDir()
+    {
+        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "DM SQL");
+        try { Directory.CreateDirectory(dir); } catch { /* */ }
+        return dir;
+    }
+
     public async Task<object?> HandleAsync(string cmd, JsonNode? a)
     {
         string S(string key) => a?[key]?.GetValue<string>() ?? throw new Exception($"'{key}' parametri kerak");
@@ -30,6 +38,47 @@ public sealed class Bridge
 
             case "getSite":
                 return await _course.GetSiteAsync();
+
+            case "openSqlFile":
+            {
+                var dir = SqlFilesDir();
+                var dlg = new OpenFileDialog
+                {
+                    Title = "SQL faylni ochish",
+                    Filter = "SQL fayllar (*.sql)|*.sql|Matn fayllar (*.txt)|*.txt|Barcha fayllar|*.*",
+                    InitialDirectory = Settings.Get("lastSqlDir") is string ld && Directory.Exists(ld) ? ld : dir,
+                };
+                if (dlg.ShowDialog(_owner) != true) return null;
+                Settings.Set("lastSqlDir", Path.GetDirectoryName(dlg.FileName));
+                var text = CourseService.DecodeText(await File.ReadAllBytesAsync(dlg.FileName));
+                return new { name = Path.GetFileName(dlg.FileName), path = dlg.FileName, text };
+            }
+
+            case "saveSqlFile":
+            {
+                var text = a?["text"]?.GetValue<string>() ?? "";
+                var path = SO("path");
+                if (string.IsNullOrEmpty(path) || !Directory.Exists(Path.GetDirectoryName(path)))
+                {
+                    var name = SO("name") ?? "Query.sql";
+                    name = string.Concat(name.Split(Path.GetInvalidFileNameChars()));
+                    if (!name.EndsWith(".sql", StringComparison.OrdinalIgnoreCase)) name += ".sql";
+                    var dlg = new SaveFileDialog
+                    {
+                        Title = "SQL faylni saqlash",
+                        FileName = name,
+                        DefaultExt = ".sql",
+                        Filter = "SQL fayllar (*.sql)|*.sql|Barcha fayllar|*.*",
+                        InitialDirectory = Settings.Get("lastSqlDir") is string ld && Directory.Exists(ld) ? ld : SqlFilesDir(),
+                    };
+                    if (dlg.ShowDialog(_owner) != true) return null;
+                    path = dlg.FileName;
+                    Settings.Set("lastSqlDir", Path.GetDirectoryName(path));
+                }
+                // UTF-8 BOM bilan: SSMS o'zbekcha harflarni to'g'ri ochishi uchun
+                await File.WriteAllTextAsync(path, text, new System.Text.UTF8Encoding(true));
+                return new { path, name = Path.GetFileName(path) };
+            }
 
             case "getApps":
                 return await _course.GetAppsAsync();

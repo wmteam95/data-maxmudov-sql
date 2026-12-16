@@ -435,7 +435,7 @@ function makeState(doc) {
       ])),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged) saveTabsSoon();
+        if (u.docChanged) { saveTabsSoon(); refreshDirtySoon(); }
         if (u.selectionSet || u.docChanged || u.focusChanged) updateSelectionInfo(u.view);
       }),
     ],
@@ -492,6 +492,18 @@ function updateSelectionInfo(view) {
 }
 
 let saveTimer = null;
+let dirtyTimer = null;
+function refreshDirtySoon() {
+  clearTimeout(dirtyTimer);
+  dirtyTimer = setTimeout(() => {
+    const t = state.tabs.find((x) => x.id === state.activeTab);
+    const el = $('#editorTabs .etab.active');
+    if (!t || !el || !t.path) return;
+    const want = isDirty(t);
+    const has = !!el.querySelector('.dirty');
+    if (want !== has) renderTabs();
+  }, 250);
+}
 function saveTabsSoon() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveTabs, 400);
@@ -506,8 +518,9 @@ function renderTabs() {
   const bar = $('#editorTabs');
   bar.innerHTML = '';
   state.tabs.forEach((t) => {
-    const el = h('div', { class: 'etab' + (t.id === state.activeTab ? ' active' : ''), title: t.title },
+    const el = h('div', { class: 'etab' + (t.id === state.activeTab ? ' active' : ''), title: t.path || t.title },
       h('span', { class: 'name' }, t.title),
+      isDirty(t) ? h('span', { class: 'dirty', title: 'Saqlanmagan o\'zgarishlar bor' }, '●') : null,
       h('button', { class: 'x', title: 'Yopish', onclick: (e) => { e.stopPropagation(); closeTab(t.id); } }, '×'));
     el.onclick = () => switchTab(t.id);
     el.ondblclick = () => {
@@ -521,6 +534,53 @@ function renderTabs() {
   if (cur && cur.db && state.databases.includes(cur.db)) $('#dbSelect').value = cur.db;
   $('#sbDb').textContent = cur && cur.db ? 'Baza: ' + cur.db : '';
 }
+
+// ---------------- Fayllar: ochish va saqlash (.sql) ----------------
+function tabDoc(t) { return (t.id === state.activeTab ? editor.state : tabStates.get(t.id)).doc.toString(); }
+function isDirty(t) { return t.path ? tabDoc(t) !== (t.savedDoc ?? '') : false; }
+
+async function openFromDisk() {
+  try {
+    const f = await call('openSqlFile');
+    if (!f) return;
+    const open = state.tabs.find((t) => t.path && t.path === f.path);
+    if (open) { switchTab(open.id); toast('Bu fayl allaqachon ochiq'); return; }
+    const cur = state.tabs.find((t) => t.id === state.activeTab);
+    if (cur && !cur.path && !tabDoc(cur).trim()) {
+      // Bo'sh tab o'rniga ochamiz
+      cur.title = f.name; cur.path = f.path; cur.savedDoc = f.text;
+      editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: f.text } });
+      renderTabs(); saveTabs();
+    } else {
+      newTab(f.name, f.text);
+      const t = state.tabs.find((x) => x.id === state.activeTab);
+      t.path = f.path; t.savedDoc = f.text;
+      renderTabs(); saveTabs();
+    }
+    if (document.body.classList.contains('view-lesson')) setView('split');
+  } catch (e) { toast('Faylni ochib bo\'lmadi: ' + e.message, 'err'); }
+}
+
+async function saveToDisk(saveAs = false) {
+  const t = state.tabs.find((x) => x.id === state.activeTab);
+  if (!t) return;
+  const text = editor.state.doc.toString();
+  try {
+    const r = await call('saveSqlFile', { path: saveAs ? null : (t.path || null), name: t.title, text });
+    if (!r) return; // bekor qilindi
+    t.path = r.path; t.title = r.name; t.savedDoc = text;
+    renderTabs(); saveTabs();
+    toast('Saqlandi: ' + r.path, 'ok');
+  } catch (e) { toast('Saqlab bo\'lmadi: ' + e.message, 'err'); }
+}
+$('#openBtn').onclick = openFromDisk;
+$('#saveBtn').onclick = () => saveToDisk(false);
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); saveToDisk(e.shiftKey); }
+  else if (k === 'o') { e.preventDefault(); openFromDisk(); }
+}, true);
 
 function switchTab(id) {
   if (id === state.activeTab) return;
@@ -546,7 +606,8 @@ function newTab(title, doc = '') {
 function closeTab(id) {
   const t = state.tabs.find((x) => x.id === id);
   const doc = (id === state.activeTab ? editor.state : tabStates.get(id)).doc.toString();
-  if (doc.trim() && !confirm(`"${t.title}" yopilsinmi? Ichidagi kod o'chadi.`)) return;
+  if (t.path ? isDirty(t) && !confirm(`"${t.title}" faylidagi o'zgarishlar saqlanmagan. Baribir yopilsinmi?`)
+    : doc.trim() && !confirm(`"${t.title}" yopilsinmi? Ichidagi kod o'chadi.\nSaqlash uchun avval Ctrl+S bosing.`)) return;
   call('sqlCloseSession', { sessionId: id }).catch(() => {});
   const i = state.tabs.indexOf(t);
   state.tabs.splice(i, 1);
@@ -862,6 +923,8 @@ $('#fmtHint').onclick = () => {
   const rows = [
     ['F5 / Ctrl+Enter', 'Bajarish (belgilangan qism yoki hammasi)'],
     ['Ctrl+N', 'Yangi query tab'],
+    ['Ctrl+O', '.sql faylni ochish'],
+    ['Ctrl+S', 'Faylga saqlash (Ctrl+Shift+S — boshqa nom bilan)'],
     ['Ctrl+/ yoki Ctrl+K', 'Izohga olish / olib tashlash'],
     ['Ctrl+F', 'Qidirish'],
     ['Ctrl+Space', 'Avtoto\'ldirish'],

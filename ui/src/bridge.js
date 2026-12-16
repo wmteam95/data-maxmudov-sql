@@ -118,6 +118,20 @@ async function mock(cmd, args) {
       site.settings.aboutPhoto = fix(site.settings.aboutPhoto);
       return site;
     }
+    case 'openSqlFile':
+      return new Promise((resolve) => {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = '.sql,.txt';
+        inp.onchange = async () => {
+          const f = inp.files[0];
+          resolve(f ? { name: f.name, path: 'C:\\Users\\Valijon\\Documents\\DM SQL\\' + f.name, text: await f.text() } : null);
+        };
+        inp.click();
+      });
+    case 'saveSqlFile': {
+      const name = /\.sql$/i.test(args.name) ? args.name : args.name + '.sql';
+      return { path: args.path || 'C:\\Users\\Valijon\\Documents\\DM SQL\\' + name, name: args.path ? args.path.split('\\').pop() : name };
+    }
     case 'getApps':
       return fetch('apps-snapshot.json').then((r) => r.json());
     case 'checkUpdate':

@@ -194,10 +194,16 @@ public sealed class CourseService
     public async Task<string> GetTextAsync(string url, string name)
     {
         var path = await DownloadAsync(url, name);
-        var bytes = await File.ReadAllBytesAsync(path);
-        // UTF-8 (BOM bilan yoki bo'lmasa), UTF-16 BOM
+        return DecodeText(await File.ReadAllBytesAsync(path));
+    }
+
+    /// <summary>UTF-8 (BOM bilan/siz), UTF-16 LE/BE; UTF-8 bo'lmasa — Windows-1251/1252 emas, Latin-1 sifatida.</summary>
+    public static string DecodeText(byte[] bytes)
+    {
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-        return Encoding.UTF8.GetString(bytes);
+        try { return new UTF8Encoding(false, true).GetString(bytes); }
+        catch (DecoderFallbackException) { return Encoding.Latin1.GetString(bytes); }
     }
 }
