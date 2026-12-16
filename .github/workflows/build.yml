@@ -28,6 +28,15 @@ jobs:
           "release=$($release.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           Write-Host "Version: $v  release: $release"
 
+      - name: Changelog tekshiruvi
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          if (-not (Select-String -Path ui/src/changelog.js -SimpleMatch "v: '$v'" -Quiet)) {
+            Write-Error "ui/src/changelog.js da '$v' versiyasi uchun yozuv yo'q. 'Nima yangi' oynasi uchun qo'shing."
+            exit 1
+          }
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -11,6 +11,7 @@ import { call, on, isHost } from './bridge.js';
 import { settings, applySettings, openSettings, checkUpdate, notesEl } from './settings.js';
 import { openPage, closePage, isPageOpen, refreshSite } from './pages.js';
 import { explainError } from './errors.js';
+import { CHANGELOG, cmpVer, changesSince } from './changelog.js';
 
 import { $, $$, h, store, toast, modal, closeModal } from './util.js';
 export { refreshSite };
@@ -1021,25 +1022,21 @@ $('#settingsBtn').onclick = () => go('settings');
 // Navigatsiya joylashuvi: A = yuqori tablar, B = chap panel
 document.body.dataset.layout = 'rail';
 
-const CHANGELOG = [
-  { v: '1.1.0', notes: `- Yangi nom: Data Maxmudov — SQL
-- 6 ta mavzu (Yorug', Tun, Kitob, Okean, Grafit, Yuqori kontrast) va Tizim rejimi
-- Sozlamalar: shrift turi va o'lchami, interfeys masshtabi (Ctrl + g'ildirak)
-- SQL xatolari ostida o'zbekcha tushuntirish
-- Avtoto'ldirish: baza, jadval va ustun nomlari yozish paytida chiqadi
-- "Kurs haqida", "Muallif haqida", "Boshqa kurslar va loyihalar" sahifalari
-- Saytga qo'shilgan yangi darslar "Yangi" belgisi bilan ko'rinadi
-- Dastur ichidan yangilash
-- Oyna endi ekrandan chiqib ketmaydi` },
-];
-function showWhatsNew() {
+let appVersion = null;
+// list berilmasa — butun tarix (Sozlamalardagi tugma uchun)
+function showWhatsNew(list) {
+  const items = list && list.length ? list : CHANGELOG.filter((c) => !appVersion || cmpVer(c.v, appVersion) <= 0);
   const box = h('div');
-  CHANGELOG.forEach((c) => box.append(h('h3', { style: 'margin:4px 0 6px' }, 'Versiya ' + c.v), notesEl(c.notes)));
+  items.forEach((c) => box.append(h('h3', { style: 'margin:4px 0 6px' }, 'Versiya ' + c.v), notesEl(c.notes)));
   modal('Nima yangi', box);
 }
 call('appInfo').then((info) => {
+  appVersion = info.version;
   const last = store.get('lastVersion', null);
-  if (last && last !== info.version) setTimeout(showWhatsNew, 1200);
+  if (last && cmpVer(info.version, last) > 0) {
+    const list = changesSince(last, info.version);
+    if (list.length) setTimeout(() => showWhatsNew(list), 1200);
+  }
   store.set('lastVersion', info.version);
 }).catch(() => {});
 if (settings.autoUpdate && Date.now() - store.get('lastUpdateCheck', 0) > 20 * 3600 * 1000) {
