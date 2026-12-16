@@ -29,7 +29,7 @@ const EDITOR_FONTS = [
 ];
 const SCALES = [0.9, 1, 1.1, 1.25];
 
-const DEFAULTS = { theme: 'light', scale: 1, lessonFont: 'segoe', lessonSize: 15, editorFont: 'cascadia', editorSize: 14, autoUpdate: true };
+const DEFAULTS = { theme: 'light', scale: 1, lessonFont: 'segoe', lessonSize: 15, editorFont: 'cascadia', editorSize: 14, autoUpdate: true, errorHelp: true, copyButton: true };
 export const settings = { ...DEFAULTS, ...store.get('settings', {}) };
 // Eski versiyadagi tun rejimi sozlamasini ko'chirish
 if (store.get('dark', null) === true && !store.get('settings', null)) settings.theme = 'dark';
@@ -175,6 +175,7 @@ export { notesEl };
 const SECTIONS = [
   { id: 'look', icon: '◐', name: "Ko'rinish", sub: "Dastur ranglari. Tanlov darhol qo'llanadi." },
   { id: 'font', icon: 'Aa', name: "Shrift va o'lcham", sub: "Dars matni va SQL editor uchun alohida sozlanadi." },
+  { id: 'editor', icon: '⌨', name: 'SQL editor', sub: 'Natijalar va xabarlar qanday ko\'rinishi.' },
   { id: 'update', icon: '↻', name: 'Yangilanishlar', sub: "Dasturda ikki xil yangilanish bor: kurs (darslar) va dasturning o'zi. Ular bir-biriga bog'liq emas." },
   { id: 'conn', icon: '⛁', name: 'SQL Server', sub: 'Dastur qaysi SQL Server bilan ishlayotgani.' },
   { id: 'about', icon: 'ⓘ', name: 'Dastur haqida', sub: 'DM SQL — Data Maxmudov' },
@@ -226,6 +227,23 @@ const RENDER = {
         h('div', { class: 'ctl' }, select(EDITOR_FONTS, settings.editorFont, (v) => set('editorFont', v)),
           seg([12, 13, 14, 16, 18, 20], settings.editorSize, (v) => set('editorSize', v), (v) => v + 'px'))),
       h('div', { class: 'font-preview' }, "Dars matni shunday ko'rinadi. ", h('code', {}, 'SELECT * FROM customers;')));
+  },
+  editor() {
+    const toggle = (key, title, desc) => {
+      const inp = h('input', { type: 'checkbox' });
+      inp.checked = !!settings[key];
+      inp.onchange = () => set(key, inp.checked);
+      return h('label', { class: 'set-toggle' }, inp, h('div', {}, h('strong', {}, title), h('span', {}, desc)));
+    };
+    return h('div', {},
+      toggle('errorHelp', 'Xatolarga o\'zbekcha tushuntirish', 'SQL Server xatosi ostida uning sababi va yechimi sodda tilda ko\'rsatiladi.'),
+      toggle('copyButton', '"Nusxa (Excel uchun)" tugmasi', 'Natija jadvali tepasidagi tugma: natijani Excel\'ga qo\'yish uchun nusxalaydi.'),
+      h('div', { class: 'set-box', style: 'margin-top:16px' },
+        h('h3', {}, 'Kodni belgilab bajarish'),
+        h('ul', {},
+          h('li', {}, 'Kodni sichqoncha bilan belgilang va F5 bosing — faqat belgilangan qism bajariladi.'),
+          h('li', {}, 'Qator raqamlari ustida bosib pastga torting — butun qatorlar belgilanadi.'),
+          h('li', {}, 'Hech narsa belgilanmasa, butun kod bajariladi.'))));
   },
   update(info, extra) {
     // 1) Kurs (darslar) yangilanishi

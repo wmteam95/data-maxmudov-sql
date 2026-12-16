@@ -412,7 +412,7 @@ function makeState(doc) {
   return EditorState.create({
     doc,
     extensions: [
-      lineNumbers(),
+      lineNumbers({ domEventHandlers: { mousedown: gutterSelect } }),
       highlightActiveLineGutter(),
       highlightActiveLine(),
       history(),
@@ -434,7 +434,10 @@ function makeState(doc) {
         { key: 'Mod-k', run: toggleComment },
       ])),
       keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
-      EditorView.updateListener.of((u) => { if (u.docChanged) saveTabsSoon(); }),
+      EditorView.updateListener.of((u) => {
+        if (u.docChanged) saveTabsSoon();
+        if (u.selectionSet || u.docChanged || u.focusChanged) updateSelectionInfo(u.view);
+      }),
     ],
   });
 }
@@ -447,6 +450,45 @@ function initEditor() {
   if (!state.tabs.find((t) => t.id === state.activeTab)) state.activeTab = state.tabs[0].id;
   editor = new EditorView({ state: tabStates.get(state.activeTab), parent: $('#editor') });
   renderTabs();
+}
+
+// ---------------- Belgilash (SSMS kabi) ----------------
+// Qator raqamlari ustida bosib-tortib butun qatorlarni belgilash mumkin.
+function gutterSelect(view, line, event) {
+  if (event.button !== 0) return false;
+  const doc = view.state.doc;
+  const startLine = doc.lineAt(line.from).number;
+  const select = (n) => {
+    const a = doc.line(Math.min(startLine, n));
+    const b = doc.line(Math.max(startLine, n));
+    const to = b.number < doc.lines ? doc.line(b.number + 1).from : b.to;
+    // Yuqoridan pastga tortilsa — kursor pastda, aksincha — tepada
+    view.dispatch({ selection: n >= startLine ? { anchor: a.from, head: to } : { anchor: to, head: a.from } });
+  };
+  select(startLine);
+  const move = (e) => {
+    const rect = view.contentDOM.getBoundingClientRect();
+    const y = Math.max(rect.top + 1, Math.min(e.clientY, rect.bottom - 1));
+    const pos = view.posAtCoords({ x: rect.left + 4, y }, false);
+    select(doc.lineAt(pos).number);
+  };
+  const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+  view.focus();
+  event.preventDefault();
+  return true;
+}
+
+// Belgilangan qism bo'lsa: tugma yozuvi va holat satri buni ko'rsatadi
+function updateSelectionInfo(view) {
+  const sel = view.state.selection.main;
+  const has = !sel.empty && view.state.sliceDoc(sel.from, sel.to).trim().length > 0;
+  view.dom.classList.toggle('has-sel', !sel.empty);
+  $('#runBtn').innerHTML = has ? '▶ Belgilanganni bajarish' : '▶ Bajarish';
+  $('#runBtn').classList.toggle('sel', has);
+  const n = has ? view.state.doc.lineAt(sel.to).number - view.state.doc.lineAt(sel.from).number + (sel.to === view.state.doc.lineAt(sel.to).from && sel.to > sel.from ? 0 : 1) : 0;
+  $('#sbSel').textContent = has ? `Belgilangan: ${n} qator` : '';
 }
 
 let saveTimer = null;
@@ -619,7 +661,7 @@ function renderResults(r, lineOffset) {
     });
     tb.append(frag);
     table.append(tb);
-    const copyBtn = h('button', { onclick: () => copyResult(rs) }, 'Nusxa (Excel uchun)');
+    const copyBtn = settings.copyButton ? h('button', { onclick: () => copyResult(rs) }, 'Nusxa (Excel uchun)') : null;
     grid.append(h('div', { class: 'rset' },
       h('div', { class: 'rset-head' }, h('span', {}, `Natija ${i + 1} · ${rs.rowCount} qator`), copyBtn),
       h('div', { class: 'grid-wrap' }, table),
@@ -639,7 +681,7 @@ function renderResults(r, lineOffset) {
       el.onclick = () => gotoLine(line);
     }
     msg.append(el);
-    if (m.kind === 'error') {
+    if (m.kind === 'error' && settings.errorHelp) {
       const ex = explainError(m.text);
       if (ex) msg.append(h('div', { class: 'msg-explain' }, h('b', {}, 'Tushuntirish: '), ex));
     }
