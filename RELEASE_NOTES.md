@@ -7,6 +7,6 @@
 - Obyektlar panelida o'ng tugma menyusi: birinchi 100 qatorni ko'rish, ustunlar bilan SELECT, ustun nomlarini qo'yish, **CREATE skriptini ko'rish**, nomini nusxalash
 - Sozlamalar → SQL editor: xatolarning o'zbekcha izohini va "Nusxa (Excel uchun)" tugmasini yoqish/o'chirish
 
-**Installer hajmi:** ~5,9 MB (1.2.1 bilan deyarli bir xil)
+**Installer hajmi:** 5,7 MB (1.2.1 da 5,9 MB edi)
 
 Dasturdagi "Yangilash" tugmasi orqali yangilang yoki DMSQL-Setup-1.3.0.exe ni yuklab oling. Progress va kodlaringiz saqlanadi.
