@@ -652,3 +652,27 @@ body.on-page .view-switch { visibility: hidden; }
 .mock-save label input, .mock-save label select { flex: 1; padding: 5px 8px; border: 1px solid #aaa; border-radius: 4px; font: inherit; background: #fff; color: #1a1a1a; }
 .mock-save .ms-note { margin: 10px 14px; color: #666; font-size: 12px; }
 .mock-save .ms-btns { display: flex; justify-content: flex-end; gap: 8px; padding: 0 14px; }
+
+/* 1.3.1: tor oynada SQL asboblar paneli */
+.sql-pane { container-type: inline-size; container-name: sqlpane; }
+.sql-toolbar > * { flex: none; }
+.sql-toolbar .btn { white-space: nowrap; }
+.sql-toolbar .db-select { flex: 0 1 auto; min-width: 84px; display: flex; align-items: center; gap: 6px; }
+.sql-toolbar .db-select select { min-width: 0; max-width: 200px; width: 100%; }
+.sql-toolbar .spacer { flex: 1 1 0; min-width: 0; }
+.run-lbl .short { display: none; }
+@container sqlpane (max-width: 640px) {
+  .sql-toolbar { gap: 6px; padding: 8px; }
+  .sql-toolbar .db-lbl, #objBtn .lbl { display: none; }
+  .run-lbl .long { display: none; }
+  .run-lbl .short { display: inline; }
+}
+@container sqlpane (max-width: 470px) {
+  .run-lbl { display: none; }
+  .sql-toolbar { gap: 4px; }
+  .sql-toolbar .btn { padding-left: 8px; padding-right: 8px; }
+  .sql-toolbar .db-select { min-width: 76px; }
+}
+@container sqlpane (max-width: 400px) {
+  #fmtHint { display: none; }
+}

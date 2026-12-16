@@ -485,7 +485,9 @@ function updateSelectionInfo(view) {
   const sel = view.state.selection.main;
   const has = !sel.empty && view.state.sliceDoc(sel.from, sel.to).trim().length > 0;
   view.dom.classList.toggle('has-sel', !sel.empty);
-  $('#runBtn').innerHTML = has ? '▶ Belgilanganni bajarish' : '▶ Bajarish';
+  $('#runBtn').innerHTML = has
+    ? '▶ <span class="run-lbl"><span class="long">Belgilanganni bajarish</span><span class="short">Belgilangan</span></span>'
+    : '▶ <span class="run-lbl">Bajarish</span>';
   $('#runBtn').classList.toggle('sel', has);
   const n = has ? view.state.doc.lineAt(sel.to).number - view.state.doc.lineAt(sel.from).number + (sel.to === view.state.doc.lineAt(sel.to).from && sel.to > sel.from ? 0 : 1) : 0;
   $('#sbSel').textContent = has ? `Belgilangan: ${n} qator` : '';

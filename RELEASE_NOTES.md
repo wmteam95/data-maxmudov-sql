@@ -1,12 +1,6 @@
-## DM SQL 1.3.0
+## DM SQL 1.3.1
 
-**Yangi:**
-- Kodni belgilash qulaylashdi: qator raqamlari ustidan sichqonchani tortib, butun qatorlarni belgilash mumkin (1-qator ham). Belgilangan qism aniq rang bilan ajralib turadi
-- Kod belgilansa, tugma "▶ Belgilanganni bajarish" ga o'zgaradi, pastki qatorda nechta qator belgilangani ko'rinadi
-- Kodni .sql faylga saqlash va ochish: **Ctrl+S** (birinchi marta joy va nom so'raladi), **Ctrl+Shift+S** (boshqa nom bilan), **Ctrl+O** (ochish). Saqlanmagan o'zgarish bo'lsa, tab yonida ● belgisi chiqadi
-- Obyektlar panelida o'ng tugma menyusi: birinchi 100 qatorni ko'rish, ustunlar bilan SELECT, ustun nomlarini qo'yish, **CREATE skriptini ko'rish**, nomini nusxalash
-- Sozlamalar → SQL editor: xatolarning o'zbekcha izohini va "Nusxa (Excel uchun)" tugmasini yoqish/o'chirish
+- Tuzatildi: dastur oynasi kichik bo'lganda SQL paneli tepasidagi tugmalar (Ochish, Saqlash, Obyektlar) bir-birining ustiga chiqib ketardi. Endi joy kamaysa, tugmalar yozuvlari qisqaradi va ikonka ko'rinishiga o'tadi
+- Installer hajmi: ~5,7 MB (1.3.0 bilan bir xil)
 
-**Installer hajmi:** 5,7 MB (1.2.1 da 5,9 MB edi)
-
-Dasturdagi "Yangilash" tugmasi orqali yangilang yoki DMSQL-Setup-1.3.0.exe ni yuklab oling. Progress va kodlaringiz saqlanadi.
+Dasturdagi "Yangilash" tugmasi orqali yangilang. Progress va kodlaringiz saqlanadi.
