@@ -1,11 +1,12 @@
-## DM SQL 1.2.1
+## DM SQL 1.3.0
 
-- Tuzatildi: dastur ichidan "Yangilash" bosilganda chiqqan "Access to the path is denied" xatosi
-- Yangilanish paytida kerakli komponentlar (.NET) yuklanayotgani endi kichik oynada ko'rinadi
-- Tuzatildi: "Kurslar" sahifasida "Dasturlar" bo'limi chiqmay, o'rniga "nullnullnull" yozuvi turgan edi
-- "Nima yangi" oynasida matn endi to'g'ri ko'rinadi (qalin yozuvlar, ro'yxatlar)
-- Installer hajmi: 5,9 MB (1.2.0 bilan bir xil)
+**Yangi:**
+- Kodni belgilash qulaylashdi: qator raqamlari ustidan sichqonchani tortib, butun qatorlarni belgilash mumkin (1-qator ham). Belgilangan qism aniq rang bilan ajralib turadi
+- Kod belgilansa, tugma "▶ Belgilanganni bajarish" ga o'zgaradi, pastki qatorda nechta qator belgilangani ko'rinadi
+- Kodni .sql faylga saqlash va ochish: **Ctrl+S** (birinchi marta joy va nom so'raladi), **Ctrl+Shift+S** (boshqa nom bilan), **Ctrl+O** (ochish). Saqlanmagan o'zgarish bo'lsa, tab yonida ● belgisi chiqadi
+- Obyektlar panelida o'ng tugma menyusi: birinchi 100 qatorni ko'rish, ustunlar bilan SELECT, ustun nomlarini qo'yish, **CREATE skriptini ko'rish**, nomini nusxalash
+- Sozlamalar → SQL editor: xatolarning o'zbekcha izohini va "Nusxa (Excel uchun)" tugmasini yoqish/o'chirish
 
-1.1.0 dan yangilanayotganlar: "Yangilash" bosilgandan keyin .NET Desktop Runtime (~55 MB) yuklanadi, bu bir necha daqiqa olishi mumkin. Tugagach dastur o'zi ochiladi.
+**Installer hajmi:** ~5,9 MB (1.2.1 bilan deyarli bir xil)
 
-Qo'lda o'rnatish: DMSQL-Setup-1.2.1.exe ni yuklab oling va ishga tushiring. Progress va kodlaringiz saqlanadi.
+Dasturdagi "Yangilash" tugmasi orqali yangilang yoki DMSQL-Setup-1.3.0.exe ni yuklab oling. Progress va kodlaringiz saqlanadi.
