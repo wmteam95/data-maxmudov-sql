@@ -113,6 +113,9 @@ public sealed class Bridge
             case "listDatabases":
                 return await Task.Run(() => _sql.ListDatabasesAsync());
 
+            case "scriptObject":
+                return await Task.Run(() => _sql.ScriptObjectAsync(S("database"), S("schema"), S("name")));
+
             case "listObjects":
                 return await Task.Run(() => _sql.ListObjectsAsync(S("database")));
 

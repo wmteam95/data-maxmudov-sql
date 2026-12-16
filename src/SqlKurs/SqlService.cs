@@ -482,6 +482,93 @@ SELECT s.name, p.name FROM sys.procedures p JOIN sys.schemas s ON s.schema_id = 
         };
     }
 
+    /// <summary>Jadval, view yoki procedure uchun CREATE skripti (o'quv maqsadida, SSMS uslubida soddalashtirilgan).</summary>
+    public async Task<string> ScriptObjectAsync(string database, string schema, string name)
+    {
+        await using var c = await OpenMetaAsync(database);
+        var full = $"[{schema.Replace("]", "]]")}].[{name.Replace("]", "]]")}]";
+
+        await using (var t = new SqlCommand("SELECT o.type, OBJECT_DEFINITION(o.object_id) FROM sys.objects o WHERE o.object_id = OBJECT_ID(@n)", c))
+        {
+            t.Parameters.AddWithValue("@n", full);
+            await using var r = await t.ExecuteReaderAsync();
+            if (!await r.ReadAsync()) throw new InvalidOperationException("Obyekt topilmadi: " + schema + "." + name);
+            var type = r.GetString(0).Trim();
+            if (type != "U")
+            {
+                var def = r.IsDBNull(1) ? null : r.GetString(1);
+                return def == null ? "-- Bu obyektning matni shifrlangan yoki ko'rish huquqi yo'q." : def.Trim() + "\r\nGO\r\n";
+            }
+        }
+
+        const string q = @"
+SELECT c.name, ty.name, c.max_length, c.precision, c.scale, c.is_nullable, c.is_identity,
+       CAST(ic.seed_value AS bigint), CAST(ic.increment_value AS bigint), dc.definition, cc.definition
+FROM sys.columns c
+JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+LEFT JOIN sys.default_constraints dc ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
+LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+WHERE c.object_id = OBJECT_ID(@n)
+ORDER BY c.column_id;
+SELECT k.name, k.type, i.type_desc, col.name
+FROM sys.key_constraints k
+JOIN sys.indexes i ON i.object_id = k.parent_object_id AND i.index_id = k.unique_index_id
+JOIN sys.index_columns icl ON icl.object_id = i.object_id AND icl.index_id = i.index_id
+JOIN sys.columns col ON col.object_id = icl.object_id AND col.column_id = icl.column_id
+WHERE k.parent_object_id = OBJECT_ID(@n)
+ORDER BY k.type, k.name, icl.key_ordinal;
+SELECT fk.name, pc.name, rs.name, rt.name, rc.name
+FROM sys.foreign_keys fk
+JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
+JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
+JOIN sys.tables rt ON rt.object_id = fkc.referenced_object_id
+JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
+JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
+WHERE fk.parent_object_id = OBJECT_ID(@n)
+ORDER BY fk.name, fkc.constraint_column_id;";
+        await using var cmd = new SqlCommand(q, c);
+        cmd.Parameters.AddWithValue("@n", full);
+        await using var rd = await cmd.ExecuteReaderAsync();
+
+        var lines = new List<string>();
+        while (await rd.ReadAsync())
+        {
+            var col = $"[{rd.GetString(0)}]";
+            if (!rd.IsDBNull(10)) { lines.Add($"{col} AS {rd.GetString(10)}"); continue; }
+            var sb = new StringBuilder($"{col} {TypeText(rd.GetString(1), rd.GetInt16(2), rd.GetByte(3), rd.GetByte(4))}");
+            if (rd.GetBoolean(6)) sb.Append($" IDENTITY({(rd.IsDBNull(7) ? 1 : rd.GetInt64(7))},{(rd.IsDBNull(8) ? 1 : rd.GetInt64(8))})");
+            sb.Append(rd.GetBoolean(5) ? " NULL" : " NOT NULL");
+            if (!rd.IsDBNull(9)) sb.Append($" DEFAULT {rd.GetString(9)}");
+            lines.Add(sb.ToString());
+        }
+
+        await rd.NextResultAsync();
+        var keys = new List<(string name, string type, string idx, List<string> cols)>();
+        while (await rd.ReadAsync())
+        {
+            var kn = rd.GetString(0);
+            if (keys.Count == 0 || keys[^1].name != kn) keys.Add((kn, rd.GetString(1).Trim(), rd.GetString(2), new List<string>()));
+            keys[^1].cols.Add($"[{rd.GetString(3)}]");
+        }
+        foreach (var k in keys)
+            lines.Add($"CONSTRAINT [{k.name}] {(k.type == "PK" ? "PRIMARY KEY" : "UNIQUE")} {(k.idx == "CLUSTERED" ? "CLUSTERED" : "NONCLUSTERED")} ({string.Join(", ", k.cols)})");
+
+        await rd.NextResultAsync();
+        var fks = new List<(string name, List<string> cols, string refTable, List<string> refCols)>();
+        while (await rd.ReadAsync())
+        {
+            var fn = rd.GetString(0);
+            if (fks.Count == 0 || fks[^1].name != fn) fks.Add((fn, new List<string>(), $"[{rd.GetString(2)}].[{rd.GetString(3)}]", new List<string>()));
+            fks[^1].cols.Add($"[{rd.GetString(1)}]");
+            fks[^1].refCols.Add($"[{rd.GetString(4)}]");
+        }
+        foreach (var f in fks)
+            lines.Add($"CONSTRAINT [{f.name}] FOREIGN KEY ({string.Join(", ", f.cols)}) REFERENCES {f.refTable} ({string.Join(", ", f.refCols)})");
+
+        return $"CREATE TABLE {full} (\r\n    {string.Join(",\r\n    ", lines)}\r\n);\r\nGO\r\n";
+    }
+
     private static string TypeText(string type, short maxLen, byte precision, byte scale) => type switch
     {
         "varchar" or "char" or "varbinary" or "binary" => $"{type}({(maxLen == -1 ? "max" : maxLen.ToString())})",

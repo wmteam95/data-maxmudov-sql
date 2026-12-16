@@ -830,21 +830,81 @@ async function loadObjects() {
     };
     group('Jadvallar', o.tables, (t) => {
       const full = t.schema === 'dbo' ? t.name : `${t.schema}.${t.name}`;
+      const colNames = t.columns.map((c) => c.name);
       const cols = h('div', { class: 'obj-cols hidden' }, t.columns.map((c) =>
         h('div', { class: 'obj-col', title: 'Editorga qo\'shish', onclick: () => insertAtCursor(c.name) }, c.name, ' ', h('em', {}, c.type))));
       const tw = h('span', { class: 'tw' }, '▸');
-      const item = h('div', { class: 'obj-item', title: 'Bosing: ustunlar · 2 marta: SELECT TOP 100' }, tw, '▦ ', full);
+      const item = h('div', { class: 'obj-item', title: 'Bosing: ustunlar · 2 marta: SELECT TOP 100 · O\'ng tugma: boshqa amallar' }, tw, '▦ ', full);
       item.onclick = () => { cols.classList.toggle('hidden'); tw.textContent = cols.classList.contains('hidden') ? '▸' : '▾'; };
       item.ondblclick = () => { insertAtCursor(`SELECT TOP (100) * FROM ${full};`); runSelectionLater(); };
+      item.oncontextmenu = (e) => objMenu(e, [
+        ['▶', 'Birinchi 100 qatorni ko\'rish', () => { insertAtCursor(`SELECT TOP (100) * FROM ${full};`); runSelectionLater(); }],
+        ['⎘', 'SELECT (barcha ustunlar bilan)', () => insertAtCursor(`SELECT\n    ${colNames.join(',\n    ')}\nFROM ${full};`)],
+        ['≡', 'Ustun nomlarini qo\'yish', () => insertAtCursor(colNames.join(', '))],
+        null,
+        ['{ }', 'CREATE skriptini ko\'rish', () => showScript(db, t.schema, t.name, 'jadval')],
+        ['⧉', 'Nomini nusxalash', () => copyText(full)],
+      ]);
       return h('div', {}, item, cols);
     });
-    group('View\'lar', o.views, (v) => h('div', { class: 'obj-item', ondblclick: () => insertAtCursor(`SELECT * FROM ${v.schema}.${v.name};`) }, h('span', { class: 'tw' }, ''), '◫ ', `${v.schema}.${v.name}`));
-    group('Procedure\'lar', o.procedures, (p) => h('div', { class: 'obj-item', ondblclick: () => insertAtCursor(`EXEC ${p.schema}.${p.name};`) }, h('span', { class: 'tw' }, ''), 'ƒ ', `${p.schema}.${p.name}`));
+    group('View\'lar', o.views, (v) => {
+      const full = `${v.schema}.${v.name}`;
+      const el = h('div', { class: 'obj-item', ondblclick: () => insertAtCursor(`SELECT * FROM ${full};`) }, h('span', { class: 'tw' }, ''), '◫ ', full);
+      el.oncontextmenu = (e) => objMenu(e, [
+        ['▶', 'Birinchi 100 qatorni ko\'rish', () => { insertAtCursor(`SELECT TOP (100) * FROM ${full};`); runSelectionLater(); }],
+        null,
+        ['{ }', 'CREATE skriptini ko\'rish', () => showScript(db, v.schema, v.name, 'view')],
+        ['⧉', 'Nomini nusxalash', () => copyText(full)],
+      ]);
+      return el;
+    });
+    group('Procedure\'lar', o.procedures, (p) => {
+      const full = `${p.schema}.${p.name}`;
+      const el = h('div', { class: 'obj-item', ondblclick: () => insertAtCursor(`EXEC ${full};`) }, h('span', { class: 'tw' }, ''), 'ƒ ', full);
+      el.oncontextmenu = (e) => objMenu(e, [
+        ['⎘', 'EXEC qo\'yish', () => insertAtCursor(`EXEC ${full};`)],
+        null,
+        ['{ }', 'CREATE skriptini ko\'rish', () => showScript(db, p.schema, p.name, 'procedure')],
+        ['⧉', 'Nomini nusxalash', () => copyText(full)],
+      ]);
+      return el;
+    });
   } catch (e) {
     tree.innerHTML = '';
     tree.append(h('div', { class: 'empty-note', style: 'padding:8px' }, e.message));
   }
 }
+// ---------------- Obyektlar: o'ng tugma menyusi ----------------
+function closeObjMenu() { document.querySelector('.ctx-menu')?.remove(); }
+function objMenu(e, items) {
+  e.preventDefault();
+  closeObjMenu();
+  const m = h('div', { class: 'ctx-menu' }, items.map((it) => it
+    ? h('button', { onclick: () => { closeObjMenu(); it[2](); } }, h('span', { class: 'ci' }, it[0]), it[1])
+    : h('div', { class: 'sep' })));
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(e.clientX, innerWidth - r.width - 8) + 'px';
+  m.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + 'px';
+}
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('.ctx-menu')) closeObjMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeObjMenu(); });
+window.addEventListener('blur', closeObjMenu);
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Nusxalandi: ' + text, 'ok'); }
+  catch { toast('Nusxalab bo\'lmadi', 'err'); }
+}
+
+async function showScript(db, schema, name, kind) {
+  try {
+    const sql = await call('scriptObject', { database: db, schema, name });
+    const head = `-- ${schema}.${name} (${kind}) qanday yaratilganini ko'rsatadi.\n`
+      + `-- Faqat o'rganish uchun: obyekt allaqachon mavjud, bu skriptni qayta bajarish shart emas.\n\n`;
+    newTab(`${name} — CREATE`, head + sql.replace(/\r\n/g, '\n'));
+  } catch (e) { toast('Skriptni olib bo\'lmadi: ' + e.message, 'err'); }
+}
+
 function insertAtCursor(text) {
   const sel = editor.state.selection.main;
   editor.dispatch({ changes: { from: sel.from, to: sel.to, insert: text }, selection: { anchor: sel.from, head: sel.from + text.length } });

@@ -129,8 +129,23 @@ async function mock(cmd, args) {
         inp.click();
       });
     case 'saveSqlFile': {
-      const name = /\.sql$/i.test(args.name) ? args.name : args.name + '.sql';
-      return { path: args.path || 'C:\\Users\\Valijon\\Documents\\DM SQL\\' + name, name: args.path ? args.path.split('\\').pop() : name };
+      if (args.path) return { path: args.path, name: args.path.split('\\').pop() };
+      // Prototip: Windows "Saqlash" oynasi o'rniga oddiy oyna
+      const def = /\.sql$/i.test(args.name) ? args.name : args.name + '.sql';
+      const name = await mockSaveDialog(def);
+      if (!name) return null;
+      const n = /\.sql$/i.test(name) ? name : name + '.sql';
+      return { path: 'C:\\Users\\Valijon\\Documents\\DM SQL\\' + n, name: n };
+    }
+    case 'scriptObject': {
+      const t = { customers: [['id', 'int', 'NOT NULL'], ['first_name', 'varchar(50)', 'NULL'], ['country', 'varchar(50)', 'NULL'], ['score', 'int', 'NULL']],
+        orders: [['order_id', 'int', 'NOT NULL'], ['customer_id', 'int', 'NULL'], ['order_date', 'date', 'NULL'], ['sales', 'int', 'NULL']] }[args.name];
+      if (!t) return `CREATE VIEW [${args.schema}].[${args.name}] AS\nSELECT customer_id, SUM(sales) AS total_sales\nFROM dbo.orders\nGROUP BY customer_id;\nGO\n`;
+      const pk = t[0][0];
+      const lines = t.map(([n, ty, nl]) => `[${n}] ${ty} ${nl}`);
+      lines.push(`CONSTRAINT [PK_${args.name}] PRIMARY KEY CLUSTERED ([${pk}])`);
+      if (args.name === 'orders') lines.push('CONSTRAINT [FK_orders_customers] FOREIGN KEY ([customer_id]) REFERENCES [dbo].[customers] ([id])');
+      return `CREATE TABLE [${args.schema}].[${args.name}] (\n    ${lines.join(',\n    ')}\n);\nGO\n`;
     }
     case 'getApps':
       return fetch('apps-snapshot.json').then((r) => r.json());
@@ -145,4 +160,24 @@ async function mock(cmd, args) {
     default:
       throw new Error('Mock: noma\'lum buyruq ' + cmd);
   }
+}
+
+function mockSaveDialog(def) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'mock-save';
+    wrap.innerHTML = `<div class="ms-card"><div class="ms-title">Saqlash — SQL faylni saqlash</div>
+      <div class="ms-path">📁 Hujjatlar › DM SQL</div>
+      <label>Fayl nomi:<input value="${def.replace(/"/g, '')}"></label>
+      <label>Turi:<select><option>SQL fayllar (*.sql)</option></select></label>
+      <div class="ms-note">Prototipda bu oddiy oyna. Dasturda Windows'ning o'z "Saqlash" oynasi ochiladi — papkani ham tanlash mumkin.</div>
+      <div class="ms-btns"><button class="btn primary" data-ok>Saqlash</button><button class="btn ghost" data-no>Bekor qilish</button></div></div>`;
+    document.body.append(wrap);
+    const inp = wrap.querySelector('input');
+    inp.focus(); inp.setSelectionRange(0, inp.value.replace(/\.sql$/i, '').length);
+    const done = (v) => { wrap.remove(); resolve(v); };
+    wrap.querySelector('[data-ok]').onclick = () => done(inp.value.trim() || null);
+    wrap.querySelector('[data-no]').onclick = () => done(null);
+    inp.onkeydown = (e) => { if (e.key === 'Enter') done(inp.value.trim() || null); if (e.key === 'Escape') done(null); e.stopPropagation(); };
+  });
 }
