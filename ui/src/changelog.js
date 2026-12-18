@@ -7,6 +7,7 @@ export const CHANGELOG = [
 - **Qidiruv** (Ctrl+K): darslar va mashqlar bo'yicha, natijalar alohida ko'rsatiladi
 - Dars matnining oxirida shu mavzu mashqlariga o'tish havolasi
 - Yangi masalalar dasturni yangilamasdan qo'shilib boradi
+- Tuzatildi: kichik oynada panellar ekrandan chiqib ketardi
 - Tuzatildi: yangilanishdan keyin "Nima yangi" oynasida eski o'zgarishlar chiqardi` },
   { v: '1.3.1', notes: `- Tuzatildi: oyna kichik bo'lganda SQL paneli tepasidagi tugmalar bir-birining ustiga chiqib ketardi` },
   { v: '1.3.0', notes: `- Kodni belgilash qulaylashdi: qator raqamlari ustidan sichqonchani tortib, butun qatorlarni belgilash mumkin (1-qatordan ham)

@@ -25,7 +25,7 @@ export function initSearch(c) {
   const input = $('#searchInput');
   const panel = $('#searchPanel');
   let timer = null;
-  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 120); });
+  input.addEventListener('input', () => { $('#searchClear').classList.toggle('hidden', !input.value); clearTimeout(timer); timer = setTimeout(run, 120); });
   input.addEventListener('focus', () => { if (input.value.trim()) run(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
@@ -93,7 +93,17 @@ export function initSearch(c) {
     }), packErr ? 'Mashqlarni yuklab bo\'lmadi' : 'Mashqlarda topilmadi');
 
     panel.classList.remove('hidden');
+    placePanel();
   }
+  // Oyna tor bo'lsa, panel ekrandan chiqib ketmasin
+  function placePanel() {
+    panel.style.left = '0px';
+    const box = panel.parentElement.getBoundingClientRect();
+    const r = panel.getBoundingClientRect();
+    const over = r.right - (innerWidth - 12);
+    if (over > 0) panel.style.left = Math.max(-box.left + 12, -over) + 'px';
+  }
+  addEventListener('resize', () => { if (!panel.classList.contains('hidden')) placePanel(); });
 }
 
 function buildLessonIndex() {
