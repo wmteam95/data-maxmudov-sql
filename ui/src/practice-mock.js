@@ -36,6 +36,7 @@ export function mockPack() {
   return {
     version: SAMPLE_PACK.version,
     tags: SAMPLE_PACK.tags,
+    lessonLinks: SAMPLE_PACK.lessonLinks,
     problems: SAMPLE_PACK.problems.map((p) => {
       const ex = run(p, null, p.solution);
       // Haqiqiy paketda: yashirin datasetlar va yechim shifrlangan, kutilgan natija — faqat namunaniki

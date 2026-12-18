@@ -749,3 +749,5 @@ body.practice-open .page-view.practice-mode .page { max-width: none; margin: 0; 
 .pr-verdict .btn { margin-top: 4px; }
 .pr-results { flex: 1; overflow: auto; padding: 10px 12px 20px; min-height: 0; }
 .pr-results .empty { color: var(--muted); padding: 18px 4px; }
+
+.practice-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 4px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 13.5px; }

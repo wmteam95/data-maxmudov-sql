@@ -1,0 +1,54 @@
+name: Mashqlar paketi
+
+# Yopiq repodagi masalalardan shifrlangan paket yasab, "mashqlar" relizi (prerelease) ga yuklaydi.
+# Dastur paketni shu yerdan oladi — yangi masalalar dasturni yangilamasdan chiqadi.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    env:
+      HAS_MASHQ: ${{ secrets.MASHQ_TOKEN != '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Token yo'q
+        if: env.HAS_MASHQ != 'true'
+        run: echo "MASHQ_TOKEN sozlanmagan — o'tkazib yuborildi"
+
+      - uses: actions/checkout@v4
+        if: env.HAS_MASHQ == 'true'
+        with:
+          repository: wmteam95/dm-sql-mashqlar
+          token: ${{ secrets.MASHQ_TOKEN }}
+          path: src
+
+      - uses: actions/setup-node@v4
+        if: env.HAS_MASHQ == 'true'
+        with:
+          node-version: 22
+
+      - name: Paket yasash va yuklash
+        if: env.HAS_MASHQ == 'true'
+        run: |
+          SHA=$(git -C src rev-parse HEAD)
+          OLD=$(gh release view mashqlar -R "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = "schedule" ] && echo "$OLD" | grep -q "$SHA"; then
+            echo "O'zgarish yo'q ($SHA)"; exit 0
+          fi
+          node src/build-pack.mjs mashqlar.dmpack | tee pack.log
+          NOTES="Mashqlar bo'limi uchun masalalar paketi (shifrlangan). Dastur uni o'zi yuklab oladi.
+
+          $(cat pack.log)
+          manba: $SHA"
+          if gh release view mashqlar -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload mashqlar mashqlar.dmpack --clobber -R "$GITHUB_REPOSITORY"
+            gh release edit mashqlar --notes "$NOTES" -R "$GITHUB_REPOSITORY"
+          else
+            gh release create mashqlar mashqlar.dmpack --prerelease --title "Mashqlar paketi" --notes "$NOTES" -R "$GITHUB_REPOSITORY"
+          fi

@@ -8,3 +8,7 @@ media/
 out/
 *.user
 .vs/
+
+# Build paytida yaratiladi (yopiq kalit)
+src/SqlKurs/PackKey.g.cs
+mashqlar.dmpack

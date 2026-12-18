@@ -2,6 +2,7 @@
 // Har bir masalaning o'z kichik jadvallari bor; natija darhol tekshiriladi.
 import { call } from './bridge.js';
 import { $, h, store, toast } from './util.js';
+import { compareResults } from './practice-check.js';
 
 const LEVELS = [
   { id: 'oson', name: 'Oson' },
@@ -19,6 +20,25 @@ const filter = store.get('practice.filter', { tag: '', level: '' });
 const done = () => store.get('practice.done', {});
 const tries = () => store.get('practice.tries', {});
 
+let packPromise = null;
+function loadPack() {
+  if (pack) return Promise.resolve(pack);
+  if (!packPromise) packPromise = call('practicePack').then((p) => (pack = p)).catch((e) => { packPromise = null; throw e; });
+  return packPromise;
+}
+
+/** Dars nomiga mos mavzu (masalan "JOIN") — dars sahifasidagi havola uchun. Paket yo'q bo'lsa null. */
+export async function practiceTagForLesson(title) {
+  try {
+    const p = await loadPack();
+    const link = (p.lessonLinks || []).find((x) => title.toLowerCase().includes(x.match.toLowerCase()));
+    if (!link) return null;
+    const count = p.problems.filter((x) => x.tags.includes(link.tag)).length;
+    return count ? { tag: link.tag, count } : null;
+  } catch { return null; }
+}
+export function setPracticeFilter(tag) { filter.tag = tag; filter.level = ''; store.set('practice.filter', filter); }
+
 export function isPracticeOpen() { return document.body.classList.contains('practice-open'); }
 export function leavePractice() {
   document.body.classList.remove('practice-open');
@@ -32,7 +52,7 @@ export async function renderPractice(page, c, openId) {
   $('#pageView').classList.add('practice-mode');
   page.innerHTML = '<div class="empty-note">Masalalar yuklanmoqda…</div>';
   try {
-    if (!pack) pack = await call('practicePack');
+    await loadPack();
   } catch (e) {
     page.innerHTML = '';
     page.append(h('div', { class: 'empty-note' }, 'Masalalarni yuklab bo\'lmadi: ' + e.message));
@@ -143,6 +163,23 @@ function openProblem(id) {
     solBox.classList.remove('hidden');
   }
 
+  const expBox = h('div');
+  const fillExpected = async () => {
+    expBox.innerHTML = '';
+    if (p.expected) { expBox.append(dataTable(p.expected.columns.map((c) => c.name), p.expected.rows)); return; }
+    if (ctx.isConnected && !ctx.isConnected()) {
+      expBox.append(h('div', { class: 'muted small' }, 'Kutilgan natijani ko\'rish uchun SQL Server\'ga ulaning. ',
+        h('button', { class: 'link-btn', onclick: () => ctx.showConn() }, 'Ulanish')));
+      return;
+    }
+    expBox.append(h('div', { class: 'muted small' }, 'Hisoblanmoqda…'));
+    try {
+      p.expected = await call('practiceExpected', { id: p.id });
+      fillExpected();
+    } catch (e) { expBox.innerHTML = ''; expBox.append(h('div', { class: 'muted small' }, 'Kutilgan natijani hisoblab bo\'lmadi: ' + e.message)); }
+  };
+  fillExpected();
+
   // --- chap: topshiriq (bo'limlar ingichka chiziq bilan ajratilgan) ---
   const task = h('div', { class: 'pr-task' },
     h('section', { class: 'pr-sec pr-sec-head' },
@@ -157,7 +194,7 @@ function openProblem(id) {
         dataTable(t.columns.map((c) => c[0]), t.rows)))),
     h('section', { class: 'pr-sec' },
       h('h3', {}, 'Kutilgan natija', p.orderMatters ? h('span', { class: 'muted small' }, ' · tartib muhim') : h('span', { class: 'muted small' }, ' · tartib muhim emas')),
-      dataTable(p.expected.columns.map((c) => c.name), p.expected.rows)),
+      expBox),
     h('section', { class: 'pr-sec' },
       h('div', { class: 'pr-help' },
         h('button', { class: 'btn small ghost', onclick: () => hintBox.classList.toggle('hidden') }, '💡 Yordam'),
@@ -209,10 +246,13 @@ function openProblem(id) {
     if (busy) return;
     const code = pEditor.state.doc.toString();
     if (!code.replace(/--[^\n]*/g, '').trim()) { toast('Avval SQL so\'rov yozing'); return; }
+    if (ctx.isConnected && !ctx.isConnected()) { ctx.showConn(); return; }
     busy = true; runBtn.disabled = checkBtn.disabled = true;
     verdict.className = 'pr-verdict'; verdict.innerHTML = '<span class="spinner"></span> ' + (check ? 'Tekshirilmoqda…' : 'Bajarilmoqda…');
     try {
       const r = await call('practiceRun', { id: p.id, sql: code, check });
+      if (check && !r.verdict && !(r.messages || []).some((m) => m.kind === 'error')) r.verdict = verdictOf(r, p);
+      if (r.check && r.check.expected && !p.expected) { p.expected = r.check.expected; fillExpected(); }
       showResults(r);
       const err = (r.messages || []).find((m) => m.kind === 'error');
       if (err) {
@@ -260,4 +300,18 @@ function openProblem(id) {
     });
     if (!(r.resultSets || []).length && !(r.messages || []).some((m) => m.kind === 'error')) results.append(h('div', { class: 'empty' }, 'So\'rov jadval qaytarmadi.'));
   }
+}
+
+// Haqiqiy dastur: C# natijalarni qaytaradi, solishtirish shu yerda (prototip bilan bir xil qoida)
+function verdictOf(r, p) {
+  const got = (r.resultSets || [])[0];
+  if (!got) return { ok: false, stage: 'sample', reason: 'So\'rov jadval qaytarmadi. SELECT bilan natija chiqaring.' };
+  const c = r.check || {};
+  if (!c.expected) return { ok: false, stage: 'sample', reason: 'Tekshirib bo\'lmadi.' };
+  const v1 = compareResults(got, c.expected, p);
+  if (!v1.ok) return { ok: false, stage: 'sample', ...v1 };
+  if (c.hiddenError) return { ok: false, stage: 'hidden', reason: 'Yashirin testda xato: ' + c.hiddenError };
+  if (!c.hiddenGot || !c.hiddenExpected) return { ok: false, stage: 'hidden', reason: 'Yashirin testda so\'rov jadval qaytarmadi.' };
+  const v2 = compareResults(c.hiddenGot, c.hiddenExpected, p);
+  return v2.ok ? { ok: true } : { ok: false, stage: 'hidden', reason: 'Namunada natija to\'g\'ri, lekin yashirin testda xato chiqdi. So\'rovingiz faqat namunadagi qiymatlarga moslashtirilmaganmi? Shartni umumiyroq yozing.' };
 }

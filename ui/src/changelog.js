@@ -1,7 +1,12 @@
 // "Nima yangi" oynasi uchun o'zgarishlar tarixi (eng yangisi tepada).
 // MUHIM: har bir yangi relizda shu yerga yozuv qo'shing — aks holda GitHub Actions build xato beradi.
 export const CHANGELOG = [
-  { v: '1.3.2', notes: `- Tuzatildi: yangilanishdan keyin "Nima yangi" oynasida eski (1.1.0) o'zgarishlar chiqardi. Endi faqat siz o'tkazib yuborgan versiyalar ko'rsatiladi` },
+  { v: '2.0.0', notes: `- Yangi bo'lim: **Mashqlar** — mavzu (WHERE, JOIN, GROUP BY...) va daraja (Oson, O'rtacha, Qiyin) bo'yicha masalalar
+- Har bir masalaning o'z kichik jadvallari bor, javob darhol tekshiriladi (yashirin test bilan)
+- Masalada **Yordam** va **Yechim** tugmalari; yechilgan masalalar ✓ bilan belgilanadi
+- Dars sahifasida shu mavzu mashqlariga o'tish havolasi
+- Yangi masalalar dasturni yangilamasdan qo'shilib boradi
+- Tuzatildi: yangilanishdan keyin "Nima yangi" oynasida eski o'zgarishlar chiqardi` },
   { v: '1.3.1', notes: `- Tuzatildi: oyna kichik bo'lganda SQL paneli tepasidagi tugmalar bir-birining ustiga chiqib ketardi` },
   { v: '1.3.0', notes: `- Kodni belgilash qulaylashdi: qator raqamlari ustidan sichqonchani tortib, butun qatorlarni belgilash mumkin (1-qatordan ham)
 - Kod belgilansa, tugma "▶ Belgilanganni bajarish" ga o'zgaradi

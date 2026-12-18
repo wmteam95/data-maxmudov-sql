@@ -10,7 +10,7 @@ import DOMPurify from 'dompurify';
 import { call, on, isHost } from './bridge.js';
 import { settings, applySettings, openSettings, checkUpdate, notesEl } from './settings.js';
 import { openPage, closePage, isPageOpen, refreshSite } from './pages.js';
-import { isPracticeOpen } from './practice.js';
+import { isPracticeOpen, practiceTagForLesson, setPracticeFilter } from './practice.js';
 import { explainError } from './errors.js';
 import { CHANGELOG, cmpVer, changesSince } from './changelog.js';
 
@@ -254,6 +254,7 @@ function openLesson(l, scroll = true) {
   }
 
   renderContent(l);
+  renderPracticeLink(l);
   renderFiles(l);
   renderLinks(l);
   setLessonTab(store.get('lessonTab', 'content'));
@@ -277,6 +278,18 @@ $('#doneBtn').onclick = () => {
   store.set('done', [...state.done]);
   updateProgress();
 };
+
+// Dars → Mashqlar havolasi (masalan JOIN darsi oxirida)
+async function renderPracticeLink(l) {
+  const box = $('#practiceLink');
+  box.innerHTML = '';
+  box.classList.add('hidden');
+  const r = await practiceTagForLesson(l.title);
+  if (!r || state.current !== l) return;
+  box.append(h('span', {}, '🎯 ', h('b', {}, r.tag), ` mavzusi bo'yicha ${r.count} ta mashq bor — o'zingizni sinab ko'ring.`),
+    h('button', { class: 'btn small primary', onclick: () => { setPracticeFilter(r.tag); go('practice'); } }, 'Mashqlarga o\'tish →'));
+  box.classList.remove('hidden');
+}
 
 function setLessonTab(t) {
   $$('#lessonTabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
@@ -1016,7 +1029,11 @@ function go(where) {
     requestAnimationFrame(() => editor && editor.requestMeasure());
     return;
   }
-  openPage(where, { course: state.course, go, goLessons: () => go('lessons'), makeEditor: makePracticeEditor, explain: (t) => (settings.errorHelp ? explainError(t) : null) });
+  openPage(where, {
+    course: state.course, go, goLessons: () => go('lessons'), makeEditor: makePracticeEditor,
+    explain: (t) => (settings.errorHelp ? explainError(t) : null),
+    isConnected: () => !!(state.conn && state.conn.connected), showConn: showConnDialog,
+  });
 }
 
 // Mashqlar uchun alohida editor (Query tablariga aralashmaydi)

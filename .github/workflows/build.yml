@@ -12,6 +12,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      HAS_MASHQ: ${{ secrets.MASHQ_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,12 +49,36 @@ jobs:
           npm ci
           npm run build
 
+      # Mashqlar: masalalar yopiq repoda (wmteam95/dm-sql-mashqlar). Token bo'lmasa — dastur mashqlarsiz yig'iladi.
+      - name: Mashqlar manbasi (yopiq repo)
+        if: env.HAS_MASHQ == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: wmteam95/dm-sql-mashqlar
+          token: ${{ secrets.MASHQ_TOKEN }}
+          path: mashq-src
+
+      - name: Mashqlar paketi va kalit
+        if: env.HAS_MASHQ == 'true'
+        shell: pwsh
+        run: |
+          node mashq-src/build-pack.mjs mashqlar.dmpack
+          if ($LASTEXITCODE -ne 0) { throw "Mashqlar paketi xato" }
+          $k = (Get-Content mashq-src/key.txt -Raw).Trim()
+          Set-Content src/SqlKurs/PackKey.g.cs "namespace SqlKurs; internal static partial class PackKey { static partial void Load(ref string key) { key = `"$k`"; } }"
+          Remove-Item -Recurse -Force mashq-src
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
       - name: .NET publish
         run: dotnet publish src/SqlKurs/SqlKurs.csproj -c Release -o publish -p:Version=${{ steps.ver.outputs.version }}
+
+      - name: Mashqlar paketini dasturga qo'shish
+        if: env.HAS_MASHQ == 'true'
+        shell: pwsh
+        run: Copy-Item mashqlar.dmpack publish\mashqlar.dmpack
 
       - name: SqlLocalDB.msi yuklab olish
         shell: pwsh

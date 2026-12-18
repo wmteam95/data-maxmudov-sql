@@ -11,6 +11,7 @@ public sealed class Bridge
 {
     private readonly CourseService _course = new();
     private readonly SqlService _sql = new();
+    private readonly PracticeService _practice = new();
     private readonly System.Windows.Window _owner;
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -38,6 +39,15 @@ public sealed class Bridge
 
             case "getSite":
                 return await _course.GetSiteAsync();
+
+            case "practicePack":
+                return await _practice.GetPackAsync(B("refresh"));
+
+            case "practiceExpected":
+                return await _practice.ExpectedAsync(_sql.Server ?? throw new Exception("SQL Server'ga ulanilmagan"), S("id"));
+
+            case "practiceRun":
+                return await _practice.RunAsync(_sql.Server ?? throw new Exception("SQL Server'ga ulanilmagan"), S("id"), S("sql"), B("check"));
 
             case "openSqlFile":
             {

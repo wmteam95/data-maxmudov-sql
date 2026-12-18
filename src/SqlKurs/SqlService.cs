@@ -361,6 +361,29 @@ public sealed class SqlService
         return new ExecResult(sets, messages, db, sw.ElapsedMilliseconds, cancelled);
     }
 
+    internal static ResultSet ReadSet(SqlDataReader reader, int maxRows = MaxRowsPerSet)
+    {
+        var cols = new List<ColumnInfo>();
+        for (int i = 0; i < reader.FieldCount; i++)
+        {
+            var t = reader.GetDataTypeName(i).ToLowerInvariant();
+            cols.Add(new ColumnInfo(reader.GetName(i), t, IsNumeric(t)));
+        }
+        var rows = new List<object?[]>();
+        int count = 0;
+        while (reader.Read())
+        {
+            count++;
+            if (rows.Count >= maxRows) continue;
+            var row = new object?[reader.FieldCount];
+            for (int i = 0; i < reader.FieldCount; i++) row[i] = Format(reader, i, cols[i].Type);
+            rows.Add(row);
+        }
+        return new ResultSet(cols, rows, count, count > rows.Count);
+    }
+
+    internal static string ConnStringFor(string server, string database) => ConnString(server, database);
+
     private static ResultSet ReadSet(SqlDataReader reader, Session s)
     {
         var cols = new List<ColumnInfo>();
