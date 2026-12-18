@@ -33,7 +33,7 @@ jobs:
       - name: Changelog tekshiruvi
         shell: pwsh
         run: |
-          $v = "${{ steps.ver.outputs.version }}"
+          $v = "${{ steps.ver.outputs.version }}".Split('-')[0]   # 2.0.0-beta.1 -> 2.0.0
           if (-not (Select-String -Path ui/src/changelog.js -SimpleMatch "v: '$v'" -Quiet)) {
             Write-Error "ui/src/changelog.js da '$v' versiyasi uchun yozuv yo'q. 'Nima yangi' oynasi uchun qo'shing."
             exit 1
