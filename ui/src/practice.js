@@ -131,16 +131,10 @@ function openProblem(id) {
   $('#pageView').scrollTop = 0;
 
   const isDone = () => !!done()[p.id];
-  const hintBox = h('div', { class: 'pr-hint hidden' }, h('b', {}, '💡 Ishora: '), p.hint || '');
+  const hintBox = h('div', { class: 'pr-hint hidden' }, h('b', {}, '💡 Yordam: '), p.hint || '');
   const solBox = h('div', { class: 'pr-sol hidden' });
-  const solBtn = h('button', { class: 'btn small ghost', onclick: () => showSolution() }, '👁 Yechimni ko\'rish');
-  const updateSolBtn = () => {
-    const n = tries()[p.id] || 0;
-    const open = n >= 3 || isDone();
-    solBtn.disabled = !open;
-    solBtn.title = open ? '' : `${3 - n} ta urinishdan keyin ochiladi`;
-    solBtn.textContent = open ? '👁 Yechimni ko\'rish' : `👁 Yechim (${3 - n} urinishdan keyin)`;
-  };
+  const solBtn = h('button', { class: 'btn small ghost', title: 'Namuna yechimni ko\'rsatish', onclick: () => (solBox.classList.contains('hidden') ? showSolution() : solBox.classList.add('hidden')) }, '👁 Yechim');
+  const updateSolBtn = () => {};
   function showSolution() {
     solBox.innerHTML = '';
     solBox.append(h('div', { class: 'pr-sol-head' }, 'Namuna yechim', h('button', { class: 'link-btn', onclick: () => setCode(p.solution) }, 'Editorga qo\'yish')),
@@ -149,22 +143,26 @@ function openProblem(id) {
     solBox.classList.remove('hidden');
   }
 
-  // --- chap: topshiriq ---
+  // --- chap: topshiriq (bo'limlar ingichka chiziq bilan ajratilgan) ---
   const task = h('div', { class: 'pr-task' },
-    h('div', { class: 'pr-meta' }, h('span', { class: 'lvl lvl-' + p.level }, levelName(p.level)), p.tags.map((t) => h('span', { class: 'tag' }, t)),
-      isDone() ? h('span', { class: 'pr-done-badge' }, '✓ Yechilgan') : null),
-    h('h2', {}, `#${p.no}. ${p.title}`),
-    mdLite(p.text),
-    h('h3', {}, 'Jadvallar'),
-    Object.entries(p.tables).map(([name, t]) => h('div', { class: 'pr-table' },
-      h('div', { class: 'pr-tname' }, name, h('span', { class: 'muted' }, ' · ' + t.columns.map(([c, ty]) => `${c} ${ty}`).join(', '))),
-      dataTable(t.columns.map((c) => c[0]), t.rows))),
-    h('h3', {}, 'Kutilgan natija', p.orderMatters ? h('span', { class: 'muted small' }, ' · tartib muhim') : h('span', { class: 'muted small' }, ' · tartib muhim emas')),
-    dataTable(p.expected.columns.map((c) => c.name), p.expected.rows),
-    h('div', { class: 'pr-help' },
-      h('button', { class: 'btn small ghost', onclick: () => hintBox.classList.toggle('hidden') }, '💡 Ishora'),
-      solBtn),
-    hintBox, solBox);
+    h('section', { class: 'pr-sec pr-sec-head' },
+      h('div', { class: 'pr-meta' }, h('span', { class: 'lvl lvl-' + p.level }, levelName(p.level)), p.tags.map((t) => h('span', { class: 'tag' }, t)),
+        isDone() ? h('span', { class: 'pr-done-badge' }, '✓ Yechilgan') : null),
+      h('h2', {}, `#${p.no}. ${p.title}`)),
+    h('section', { class: 'pr-sec' }, mdLite(p.text)),
+    h('section', { class: 'pr-sec' },
+      h('h3', {}, 'Jadvallar'),
+      Object.entries(p.tables).map(([name, t]) => h('div', { class: 'pr-table' },
+        h('div', { class: 'pr-tname' }, name, h('span', { class: 'muted' }, ' · ' + t.columns.map(([c, ty]) => `${c} ${ty}`).join(', '))),
+        dataTable(t.columns.map((c) => c[0]), t.rows)))),
+    h('section', { class: 'pr-sec' },
+      h('h3', {}, 'Kutilgan natija', p.orderMatters ? h('span', { class: 'muted small' }, ' · tartib muhim') : h('span', { class: 'muted small' }, ' · tartib muhim emas')),
+      dataTable(p.expected.columns.map((c) => c.name), p.expected.rows)),
+    h('section', { class: 'pr-sec' },
+      h('div', { class: 'pr-help' },
+        h('button', { class: 'btn small ghost', onclick: () => hintBox.classList.toggle('hidden') }, '💡 Yordam'),
+        solBtn),
+      hintBox, solBox));
   updateSolBtn();
 
   // --- o'ng: editor + natija ---
@@ -244,7 +242,7 @@ function openProblem(id) {
         const n = tries()[p.id] || 0;
         verdict.append(h('b', {}, r.verdict && r.verdict.stage === 'hidden' ? '✕ Yashirin testdan o\'tmadi' : '✕ Hali to\'g\'ri emas'),
           h('div', {}, (r.verdict && r.verdict.reason) || 'Natija mos kelmadi.'),
-          h('div', { class: 'small muted' }, `Urinish: ${n}` + (n >= 3 ? ' · yechimni ko\'rish ochildi' : '')));
+          h('div', { class: 'small muted' }, `Urinish: ${n}`));
       }
     } catch (e) {
       verdict.className = 'pr-verdict bad'; verdict.textContent = e.message;

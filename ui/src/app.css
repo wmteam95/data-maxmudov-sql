@@ -712,9 +712,13 @@ body.practice-open .page-view.practice-mode .page { max-width: none; margin: 0; 
 .pr-top { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
 .pr-top-title { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-split { flex: 1; display: grid; grid-template-columns: minmax(340px, 44%) 1fr; min-height: 0; }
-.pr-task { overflow-y: auto; padding: 18px 22px 40px; border-right: 1px solid var(--line); background: var(--panel); }
-.pr-task h2 { font-size: 20px; margin: 8px 0 10px; }
-.pr-task h3 { font-size: 14px; margin: 20px 0 8px; }
+.pr-task { overflow-y: auto; padding: 18px 22px 24px; border-right: 1px solid var(--line); background: var(--panel); }
+.pr-task h2 { font-size: 20px; margin: 8px 0 0; }
+.pr-task h3 { font-size: 14px; margin: 0 0 8px; }
+.pr-sec { padding: 16px 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.pr-sec-head { border-top: 0; padding-top: 0; }
+.pr-sec .pr-text p:last-child { margin-bottom: 0; }
+.pr-sec .pr-table:last-child { margin-bottom: 0; }
 .pr-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .pr-meta .lvl { padding: 2px 9px; border-radius: 99px; border: 1px solid currentColor; }
 .pr-done-badge { font-size: 12px; font-weight: 600; color: var(--ok); }
@@ -725,7 +729,7 @@ body.practice-open .page-view.practice-mode .page { max-width: none; margin: 0; 
 .pr-tname { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
 .pr-tname .muted { font-weight: 400; font-size: 11.5px; }
 .pr-grid { max-height: 240px; display: inline-block; max-width: 100%; }
-.pr-help { display: flex; gap: 8px; margin-top: 18px; }
+.pr-help { display: flex; gap: 8px; }
 .pr-hint, .pr-sol { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 13.5px; line-height: 1.5; }
 .pr-sol pre { margin: 6px 0; font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; }
 .pr-sol-head { display: flex; justify-content: space-between; font-weight: 600; }
