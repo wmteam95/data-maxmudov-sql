@@ -10,6 +10,7 @@ async function getApps() {
 }
 const THIS_APP = 'data-maxmudov-sql';
 import { call } from './bridge.js';
+import { renderPractice, leavePractice } from './practice.js';
 
 const SITE = 'https://umaxmudov.uz';
 let site = null;
@@ -45,6 +46,7 @@ function setNav(name) {
 
 export function closePage() {
   currentPage = null;
+  leavePractice();
   document.body.classList.remove('on-page');
   $('#pageView').classList.add('hidden');
   setNav('lessons');
@@ -58,6 +60,8 @@ export async function openPage(name, ctx) {
   view.classList.remove('hidden');
   view.scrollTop = 0;
   const page = $('#page');
+  leavePractice();
+  if (name === 'practice') { renderPractice(page, ctx, ctx.openId); return; }
   page.innerHTML = '<div class="empty-note">Yuklanmoqda…</div>';
   try {
     const s = await getSite();

@@ -147,6 +147,12 @@ async function mock(cmd, args) {
       if (args.name === 'orders') lines.push('CONSTRAINT [FK_orders_customers] FOREIGN KEY ([customer_id]) REFERENCES [dbo].[customers] ([id])');
       return `CREATE TABLE [${args.schema}].[${args.name}] (\n    ${lines.join(',\n    ')}\n);\nGO\n`;
     }
+    case 'practicePack':
+      if (!window.__practiceMock) throw new Error('Mashqlar paketi hali tayyor emas');
+      return window.__practiceMock.mockPack();
+    case 'practiceRun':
+      if (!window.__practiceMock) throw new Error('Mashqlar paketi hali tayyor emas');
+      return window.__practiceMock.mockRun(args);
     case 'getApps':
       return fetch('apps-snapshot.json').then((r) => r.json());
     case 'checkUpdate':

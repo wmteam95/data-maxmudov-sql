@@ -10,6 +10,7 @@ import DOMPurify from 'dompurify';
 import { call, on, isHost } from './bridge.js';
 import { settings, applySettings, openSettings, checkUpdate, notesEl } from './settings.js';
 import { openPage, closePage, isPageOpen, refreshSite } from './pages.js';
+import { isPracticeOpen } from './practice.js';
 import { explainError } from './errors.js';
 import { CHANGELOG, cmpVer, changesSince } from './changelog.js';
 
@@ -579,7 +580,7 @@ async function saveToDisk(saveAs = false) {
 $('#openBtn').onclick = openFromDisk;
 $('#saveBtn').onclick = () => saveToDisk(false);
 document.addEventListener('keydown', (e) => {
-  if (!(e.ctrlKey || e.metaKey)) return;
+  if (!(e.ctrlKey || e.metaKey) || isPracticeOpen()) return;
   const k = e.key.toLowerCase();
   if (k === 's') { e.preventDefault(); saveToDisk(e.shiftKey); }
   else if (k === 'o') { e.preventDefault(); openFromDisk(); }
@@ -639,6 +640,7 @@ function insertIntoEditor(text) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (isPracticeOpen()) { if (e.key === 'F5') e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); newTab(); }
   if (e.key === 'F5') { e.preventDefault(); runSql(); }
 });
@@ -1014,7 +1016,30 @@ function go(where) {
     requestAnimationFrame(() => editor && editor.requestMeasure());
     return;
   }
-  openPage(where, { course: state.course, go, goLessons: () => go('lessons') });
+  openPage(where, { course: state.course, go, goLessons: () => go('lessons'), makeEditor: makePracticeEditor, explain: (t) => (settings.errorHelp ? explainError(t) : null) });
+}
+
+// Mashqlar uchun alohida editor (Query tablariga aralashmaydi)
+function makePracticeEditor(parent, doc, { schema, onRun, onCheck, onChange }) {
+  return new EditorView({
+    parent,
+    state: EditorState.create({
+      doc,
+      extensions: [
+        lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(),
+        indentOnInput(), bracketMatching(), closeBrackets(), highlightSelectionMatches(), autocompletion(),
+        syntaxHighlighting(sqlHighlight), editorTheme,
+        sql({ dialect: MSSQL, upperCaseKeywords: true, schema }),
+        Prec.highest(keymap.of([
+          { key: 'F5', run: () => { onRun(); return true; } },
+          { key: 'Mod-Enter', run: () => { onCheck(); return true; } },
+          { key: 'Mod-/', run: toggleComment },
+        ])),
+        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+        EditorView.updateListener.of((u) => { if (u.docChanged) onChange(u.state.doc.toString()); }),
+      ],
+    }),
+  });
 }
 $$('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
 $('#settingsBtn').onclick = () => go('settings');
