@@ -1,4 +1,4 @@
-## DM SQL 2.0.0
+## DM SQL 2.0.0-beta.1 (sinov versiyasi)
 
 **Yangi: Mashqlar bo'limi**
 - Chap paneldagi yangi **Mashqlar** bo'limi: mavzu (WHERE, JOIN, GROUP BY, ORDER BY, Subquery) va daraja (Oson, O'rtacha, Qiyin) bo'yicha masalalar. Hozircha **36 ta** masala
