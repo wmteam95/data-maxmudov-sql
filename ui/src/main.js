@@ -10,7 +10,8 @@ import DOMPurify from 'dompurify';
 import { call, on, isHost } from './bridge.js';
 import { settings, applySettings, openSettings, checkUpdate, notesEl } from './settings.js';
 import { openPage, closePage, isPageOpen, refreshSite } from './pages.js';
-import { isPracticeOpen, practiceTagForLesson, setPracticeFilter } from './practice.js';
+import { isPracticeOpen, practiceTagForLesson, setPracticeFilter, loadPack } from './practice.js';
+import { initSearch } from './search.js';
 import { explainError } from './errors.js';
 import { CHANGELOG, cmpVer, changesSince } from './changelog.js';
 
@@ -281,14 +282,13 @@ $('#doneBtn').onclick = () => {
 
 // Dars → Mashqlar havolasi (masalan JOIN darsi oxirida)
 async function renderPracticeLink(l) {
-  const box = $('#practiceLink');
-  box.innerHTML = '';
-  box.classList.add('hidden');
   const r = await practiceTagForLesson(l.title);
   if (!r || state.current !== l) return;
+  // Dars matnining oxirida
+  const box = h('div', { class: 'practice-link' });
+  $('#tab-content').append(box);
   box.append(h('span', {}, '🎯 ', h('b', {}, r.tag), ` mavzusi bo'yicha ${r.count} ta mashq bor — o'zingizni sinab ko'ring.`),
     h('button', { class: 'btn small primary', onclick: () => { setPracticeFilter(r.tag); go('practice'); } }, 'Mashqlarga o\'tish →'));
-  box.classList.remove('hidden');
 }
 
 function setLessonTab(t) {
@@ -1020,7 +1020,7 @@ applySettings();
 setView(store.get('view', 'split'));
 
 // ---------------- Sahifalar, sozlamalar, yangilanish ----------------
-function go(where) {
+function go(where, extra = {}) {
   if (where === 'settings') { openSettings({ whatsNew: showWhatsNew, connection: showConnDialog, refreshCourse: () => loadCourse(true) }); return; }
   if (where === 'lessons') {
     // Darslar ochiq turganda yana bosilsa — ro'yxatni yashirish / ko'rsatish
@@ -1033,6 +1033,7 @@ function go(where) {
     course: state.course, go, goLessons: () => go('lessons'), makeEditor: makePracticeEditor,
     explain: (t) => (settings.errorHelp ? explainError(t) : null),
     isConnected: () => !!(state.conn && state.conn.connected), showConn: showConnDialog,
+    ...extra,
   });
 }
 
@@ -1084,6 +1085,12 @@ call('appInfo').then((info) => {
 if (settings.autoUpdate && Date.now() - store.get('lastUpdateCheck', 0) > 20 * 3600 * 1000) {
   setTimeout(() => checkUpdate(true), 4000);
 }
+initSearch({
+  lessons: () => state.lessons,
+  pack: () => loadPack().catch(() => null),
+  openLesson: (l) => { openLesson(l); if (document.body.classList.contains('view-sql')) setView('split'); },
+  openProblem: (id) => go('practice', { openId: id }),
+});
 setSidebar(store.get('sidebar', true));
 initEditor();
 if (store.get('objOpen', false)) $('#objects').classList.remove('hidden');

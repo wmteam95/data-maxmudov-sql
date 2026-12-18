@@ -34,6 +34,14 @@
       <button data-view="sql" title="Faqat SQL muharriri">SQL</button>
     </div>
 
+    <div class="search">
+      <svg class="search-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="searchInput" type="search" placeholder="Qidirish: darslar va mashqlar" autocomplete="off" spellcheck="false" aria-label="Qidirish">
+      <button id="searchClear" class="search-clear hidden" title="Tozalash" aria-label="Tozalash">×</button>
+      <kbd class="search-kbd">Ctrl+K</kbd>
+      <div id="searchPanel" class="search-panel hidden" role="listbox"></div>
+    </div>
+
     <div class="topbar-right">
       <button id="connPill" class="conn-pill" title="SQL Server ulanishi">
         <span class="dot"></span><span class="conn-text">Tekshirilmoqda…</span>
@@ -79,7 +87,6 @@
           <button id="doneBtn" class="btn">✓ Darsni tugatdim</button>
           <button id="nextBtn" class="btn ghost">Keyingi →</button>
         </div>
-        <div id="practiceLink" class="practice-link hidden"></div>
         <div class="tabs" id="lessonTabs">
           <button data-tab="content" class="active">Dars matni</button>
           <button data-tab="files">Fayllar <span class="count" id="filesCount">0</span></button>

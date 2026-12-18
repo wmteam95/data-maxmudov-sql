@@ -21,7 +21,7 @@ const done = () => store.get('practice.done', {});
 const tries = () => store.get('practice.tries', {});
 
 let packPromise = null;
-function loadPack() {
+export function loadPack() {
   if (pack) return Promise.resolve(pack);
   if (!packPromise) packPromise = call('practicePack').then((p) => (pack = p)).catch((e) => { packPromise = null; throw e; });
   return packPromise;
@@ -58,7 +58,10 @@ export async function renderPractice(page, c, openId) {
     page.append(h('div', { class: 'empty-note' }, 'Masalalarni yuklab bo\'lmadi: ' + e.message));
     return;
   }
-  if (openId) openProblem(openId); else renderList();
+  if (openId) {
+    if (!filtered().some((x) => x.id === openId)) { filter.tag = ''; filter.level = ''; store.set('practice.filter', filter); }
+    openProblem(openId);
+  } else renderList();
 }
 
 // ---------------- 1-oyna: ro'yxat ----------------

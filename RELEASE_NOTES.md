@@ -5,7 +5,10 @@
 - Har bir masalaning o'z kichik jadvallari bor — uy ishlari bilan aralashmaydi
 - Javob darhol tekshiriladi: namuna va yashirin test. Xato bo'lsa, sababi aniq yoziladi (ustunlar, qatorlar soni, tartib)
 - **Yordam** va **Yechim** tugmalari; yechilgan masalalar ✓ bilan belgilanadi
-- Dars sahifasida shu mavzu mashqlariga o'tish havolasi
+- Dars matnining oxirida shu mavzu mashqlariga o'tish havolasi
+
+**Yangi: Qidiruv**
+- Tepadagi qidiruv maydoni (**Ctrl+K**): darslar va mashqlar bo'yicha qidiradi, natijalar ikki ustunda alohida ko'rsatiladi. Dars matnidan topilgan joy parcha bilan ko'rinadi
 - Yangi masalalar dasturni yangilamasdan qo'shilib boradi
 - Mashqlar alohida `dm_mashq` bazasida bajariladi, sizning bazalaringizga tegmaydi
 

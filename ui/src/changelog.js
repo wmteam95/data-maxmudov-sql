@@ -4,7 +4,8 @@ export const CHANGELOG = [
   { v: '2.0.0', notes: `- Yangi bo'lim: **Mashqlar** — mavzu (WHERE, JOIN, GROUP BY...) va daraja (Oson, O'rtacha, Qiyin) bo'yicha masalalar
 - Har bir masalaning o'z kichik jadvallari bor, javob darhol tekshiriladi (yashirin test bilan)
 - Masalada **Yordam** va **Yechim** tugmalari; yechilgan masalalar ✓ bilan belgilanadi
-- Dars sahifasida shu mavzu mashqlariga o'tish havolasi
+- **Qidiruv** (Ctrl+K): darslar va mashqlar bo'yicha, natijalar alohida ko'rsatiladi
+- Dars matnining oxirida shu mavzu mashqlariga o'tish havolasi
 - Yangi masalalar dasturni yangilamasdan qo'shilib boradi
 - Tuzatildi: yangilanishdan keyin "Nima yangi" oynasida eski o'zgarishlar chiqardi` },
   { v: '1.3.1', notes: `- Tuzatildi: oyna kichik bo'lganda SQL paneli tepasidagi tugmalar bir-birining ustiga chiqib ketardi` },
