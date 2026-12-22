@@ -32,5 +32,5 @@ if (proto) {
   writeFileSync(`${out}/index.html`, readFileSync('src/index.html', 'utf8').replace('</body>', '<script src="practice-mock.js"></script>\n</body>'));
 } else copyFileSync('src/index.html', `${out}/index.html`);
 copyFileSync('src/app.css', `${out}/app.css`);
-for (const f of ['course-snapshot.json', 'site-snapshot.json', 'apps-snapshot.json', ...(proto ? ['images.json'] : [])]) copyFileSync('public/' + f, `${out}/${f}`);
+for (const f of ['course-snapshot.json', 'site-snapshot.json', ...(proto ? ['images.json'] : [])]) copyFileSync('public/' + f, `${out}/${f}`);
 console.log('UI tayyor -> ui/dist');

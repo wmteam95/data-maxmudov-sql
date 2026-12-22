@@ -2,16 +2,10 @@
 // Ma'lumot umaxmudov.uz API'dan olinadi (sozlamalar, portfolio, kurslar).
 import { $, $$, h, toast } from './util.js';
 
-let apps = null;
-async function getApps() {
-  if (apps) return apps;
-  try { apps = await call('getApps'); } catch { apps = []; }
-  return apps;
-}
-const THIS_APP = 'data-maxmudov-sql';
 import { call } from './bridge.js';
 import { renderPractice, leavePractice } from './practice.js';
 
+const THIS_APP = 'data-maxmudov-sql';
 const SITE = 'https://umaxmudov.uz';
 let site = null;
 let currentPage = null;
@@ -69,7 +63,7 @@ export async function openPage(name, ctx) {
     page.innerHTML = '';
     if (name === 'course') renderCourse(page, s, ctx);
     if (name === 'author') renderAuthor(page, s, ctx);
-    if (name === 'catalog') renderCatalog(page, s, ctx, await getApps());
+    if (name === 'catalog') renderCatalog(page, s, ctx);
   } catch (e) {
     page.innerHTML = '';
     page.append(h('div', { class: 'empty-note' }, 'Ma\'lumotni yuklab bo\'lmadi: ' + e.message));
@@ -138,13 +132,14 @@ function renderAuthor(page, s, ctx) {
     h('button', { class: 'btn primary', onclick: () => ctx.go('catalog') }, 'Kurslar va loyihalar →')));
 }
 
-function projectCards(s) {
-  return h('div', { class: 'cards' }, (s.portfolio || []).map((p) =>
+function projectCards(list) {
+  return h('div', { class: 'cards' }, list.map((p) =>
     h('div', { class: 'card proj' },
       p.imageUrl ? h('img', { src: p.imageUrl, alt: p.title }) : null,
       h('div', { class: 'body' },
         h('h3', {}, p.title),
         h('p', {}, p.description || ''),
+        p.status === 'sold' ? h('div', { class: 'meta' }, p.statusNote || 'Sotilgan') : null,
         p.date ? h('div', { class: 'meta' }, 'Asos solingan: ' + uzDate(p.date)) : null,
         h('div', { class: 'links' }, (p.links || []).map((l) => {
           const url = typeof l === 'string' ? l : l.url;
@@ -153,7 +148,19 @@ function projectCards(s) {
         }))))));
 }
 
-function renderCatalog(page, s, ctx, appList) {
+// Loyihalar umaxmudov.uz/loyihalar dan (portfolio). categoryId: 2 — Android, 3 — Windows dasturlari
+const LOYIHALAR = SITE + '/loyihalar';
+const urlsOf = (p) => (p.links || []).map((l) => (typeof l === 'string' ? l : l && l.url)).filter(Boolean);
+function platformOf(p) {
+  if (p.categoryId === 3) return 'Windows';
+  if (p.categoryId === 2) return 'Android';
+  return null;
+}
+
+function renderCatalog(page, s, ctx) {
+  const all = (s.portfolio || []).filter((p) => p.isVisible !== false);
+  const appList = all.filter(platformOf);
+  const rest = all.filter((p) => !platformOf(p));
   const list = (s.courses || []).filter((c) => c.status !== 'draft');
   page.append(...[
     h('div', { class: 'crumb' }, 'umaxmudov.uz'),
@@ -180,7 +187,9 @@ function renderCatalog(page, s, ctx, appList) {
     appList.length ? h('p', { class: 'lead', style: 'margin:-4px 0 12px' }, 'Muallif tomonidan sun\'iy intellekt yordamida yaratilgan bepul dasturlar.') : null,
     appList.length ? appCards(appList) : null,
     h('h2', { id: 'cat-projects' }, 'Loyihalar'),
-    projectCards(s)].filter(Boolean));
+    projectCards(rest),
+    h('div', { class: 'btn-row', style: 'margin-top:18px' },
+      h('button', { class: 'btn', onclick: () => open(LOYIHALAR) }, 'Barcha loyihalar — umaxmudov.uz/loyihalar ↗'))].filter(Boolean));
 }
 
 function jump(e) {
@@ -191,25 +200,21 @@ function jump(e) {
 }
 
 function appCards(list) {
-  const platforms = ['Windows', 'Android'];
-  const groups = platforms.map((p) => [p, list.filter((a) => a.platform === p)]).filter(([, a]) => a.length);
-  const other = list.filter((a) => !platforms.includes(a.platform));
-  if (other.length) groups.push(['Boshqa', other]);
-  return h('div', {}, groups.map(([p, items]) => h('div', { class: 'app-group' },
-    h('div', { class: 'app-group-head' }, p, h('span', {}, String(items.length))),
-    h('div', { class: 'cards' }, items.map((a) => {
-      const isThis = a.id === THIS_APP;
-      return h('div', { class: 'card app' + (isThis ? ' current' : '') },
-        h('div', { class: 'body' },
-          h('div', { class: 'app-top' },
-            h('span', { class: 'app-badge', style: `background:${/^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : 'var(--accent)'}` }, (a.abbr || a.name || '?').slice(0, 2)),
-            h('div', {}, h('h3', {}, a.name), h('div', { class: 'meta' }, a.tagline || ''))),
-          h('p', {}, a.desc || ''),
-          a.note ? h('div', { class: 'meta' }, a.note) : null,
-          h('div', { class: 'links' }, isThis
-            ? h('span', { class: 'chip' }, '✓ Shu dastur')
-            : h('button', { class: 'btn small primary', onclick: () => open(a.url) }, 'Yuklab olish ↗'))));
-    })))));
+  return h('div', {}, ['Windows', 'Android'].map((pl) => [pl, list.filter((a) => platformOf(a) === pl)]).filter(([, a]) => a.length).map(([pl, items]) =>
+    h('div', { class: 'app-group' },
+      h('div', { class: 'app-group-head' }, pl, h('span', {}, String(items.length))),
+      h('div', { class: 'cards' }, items.map((a) => {
+        const url = urlsOf(a)[0] || LOYIHALAR;
+        const isThis = url.replace(/\/+$/, '').endsWith('/' + THIS_APP);
+        return h('div', { class: 'card proj' + (isThis ? ' current' : '') },
+          a.imageUrl ? h('img', { src: a.imageUrl, alt: a.title }) : null,
+          h('div', { class: 'body' },
+            h('h3', {}, a.title),
+            h('p', {}, a.description || ''),
+            h('div', { class: 'links' }, isThis
+              ? h('span', { class: 'chip' }, '✓ Shu dastur')
+              : h('button', { class: 'btn small primary', onclick: () => open(url) }, 'Yuklab olish ↗'))));
+      })))));
 }
 
 export function refreshSite() { site = null; }

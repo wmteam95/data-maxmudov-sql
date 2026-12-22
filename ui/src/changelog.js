@@ -1,6 +1,9 @@
 // "Nima yangi" oynasi uchun o'zgarishlar tarixi (eng yangisi tepada).
 // MUHIM: har bir yangi relizda shu yerga yozuv qo'shing — aks holda GitHub Actions build xato beradi.
 export const CHANGELOG = [
+  { v: '2.0.1', notes: `- **Dasturlar** va **Loyihalar** ro'yxati endi umaxmudov.uz/loyihalar sahifasidan olinadi
+- Dasturlar ikki joyda takrorlanmaydi
+- "Barcha loyihalar" tugmasi qo'shildi` },
   { v: '2.0.0', notes: `- Yangi bo'lim: **Mashqlar** — mavzu (WHERE, JOIN, GROUP BY...) va daraja (Oson, O'rtacha, Qiyin) bo'yicha masalalar
 - Har bir masalaning o'z kichik jadvallari bor, javob darhol tekshiriladi (yashirin test bilan)
 - Masalada **Yordam** va **Yechim** tugmalari; yechilgan masalalar ✓ bilan belgilanadi

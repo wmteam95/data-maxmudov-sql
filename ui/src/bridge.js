@@ -153,8 +153,6 @@ async function mock(cmd, args) {
     case 'practiceRun':
       if (!window.__practiceMock) throw new Error('Mashqlar paketi hali tayyor emas');
       return window.__practiceMock.mockRun(args);
-    case 'getApps':
-      return fetch('apps-snapshot.json').then((r) => r.json());
     case 'checkUpdate':
       await sleep(600);
       return { current: '1.1.0', latest: '1.1.0', hasUpdate: false };

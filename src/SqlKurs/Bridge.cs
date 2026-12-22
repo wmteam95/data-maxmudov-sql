@@ -90,9 +90,6 @@ public sealed class Bridge
                 return new { path, name = Path.GetFileName(path) };
             }
 
-            case "getApps":
-                return await _course.GetAppsAsync();
-
             case "checkUpdate":
                 return await UpdateService.CheckAsync();
 
